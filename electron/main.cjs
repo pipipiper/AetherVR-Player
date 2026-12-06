@@ -615,7 +615,7 @@ async function start() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#f4f5f7',
+    backgroundColor: '#090d16',
     autoHideMenuBar: true,
     title: 'AetherVR Player',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
