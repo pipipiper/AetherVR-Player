@@ -13,7 +13,7 @@ function countMatches(re) {
 }
 
 function functionSource(name) {
-  const start = html.search(new RegExp(`function ${name}\\s*\\(`));
+  const start = html.search(new RegExp(`(?:async\\s+)?function ${name}\\s*\\(`));
   assert.ok(start !== -1, `missing function ${name}`);
   const open = html.indexOf("{", start);
   let depth = 0;
@@ -121,4 +121,176 @@ test("upgraded VR format popover and playback cloud drawer are wired", () => {
   ctx.isSbsVideo = false;
   ctx.sbsOverride = "split";
   assert.equal(ctx.effectiveSbsMode(), "split");
+});
+
+test("WebDAV filters out non-ASCII/Chinese self-entries and decodes path bar text", () => {
+  const renderedItems = [];
+  const makeEl = () => ({
+    className: "",
+    dataset: {},
+    innerHTML: "",
+    classList: { add() {} },
+    addEventListener() {},
+  });
+  const ctx = {
+    webdavLastItems: null,
+    webdavLastBase: null,
+    cloudBrowserFileList: {
+      innerHTML: "",
+      appendChild(el) { renderedItems.push(el); },
+    },
+    cloudBrowserPathText: { textContent: "" },
+    cloudPlayingKey: "",
+    sortCloudEntries() {},
+    updatePanelAzBar() {},
+    panelAzPass() { return true; },
+    escapeHtml: (s) => String(s),
+    formatFileSize: (n) => String(n),
+    cloudActionButtons: () => "",
+    bindCloudActions() {},
+    document: { createElement: makeEl },
+  };
+  vm.createContext(ctx);
+  vm.runInContext([
+    functionSource("safeDecode"),
+    functionSource("normalizeWebdavHrefPath"),
+    functionSource("isWebdavSelfEntry"),
+    functionSource("renderWebdavItems"),
+  ].join("\n"), ctx);
+
+  const baseUrlObj = new URL("http://127.0.0.1:5244/dav/115/%E4%BA%91%E4%B8%8B%E8%BD%BD/");
+  assert.equal(ctx.isWebdavSelfEntry("/dav/115/云下载/", baseUrlObj), true);
+  assert.equal(ctx.isWebdavSelfEntry("http://127.0.0.1:5244/dav/115/%E4%BA%91%E4%B8%8B%E8%BD%BD/", baseUrlObj), true);
+  assert.equal(ctx.isWebdavSelfEntry("/dav/115/云下载/云下载/", baseUrlObj), false);
+
+  ctx.renderWebdavItems([
+    { href: "/dav/115/云下载/", name: "云下载", isDir: true, size: 0 },
+    { href: "/dav/115/云下载/3dsvr-1921/", name: "3dsvr-1921", isDir: true, size: 0 },
+    { href: "/dav/115/云下载/云下载/", name: "云下载", isDir: true, size: 0 },
+  ], baseUrlObj);
+
+  assert.equal(ctx.cloudBrowserPathText.textContent, "/dav/115/云下载/");
+  assert.deepEqual(
+    renderedItems.map((el) => el.dataset.cloudKey),
+    ["/dav/115/云下载/3dsvr-1921/", "/dav/115/云下载/云下载/"]
+  );
+  assert.match(functionSource("pwSetPathLabel"), /safeDecode\(pwPathLabel\(path\)\)/);
+  assert.match(functionSource("pwRenderPickerPanel"), /!isWebdavSelfEntry\(it\.href,\s*baseObj\)/);
+  assert.match(functionSource("pwScan"), /!isWebdavSelfEntry\(it\.href,\s*baseObj\)/);
+});
+
+test("setVRProjection keeps inward normals and forward gaze centered for 180° and 360°", () => {
+  const THREE = require(path.join(root, "vendor/three.min.js"));
+  const ctx = {
+    THREE,
+    defaultVrProjection: "vr360",
+    sphere: null,
+    localStorage: { setItem() {} },
+    syncProjectionControls() {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext([
+    functionSource("createVRProjectionGeometry"),
+    functionSource("setVRProjection"),
+  ].join("\n"), ctx);
+
+  ctx.sphere = new THREE.Mesh(ctx.createVRProjectionGeometry("vr360"), new THREE.MeshBasicMaterial());
+  const gazeHitUV = () => {
+    ctx.sphere.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+    const hits = ray.intersectObject(ctx.sphere);
+    return hits[0] ? hits[0].uv : null;
+  };
+
+  const uv360Init = gazeHitUV();
+  assert.ok(uv360Init, "initial vr360 geometry must face inward along -Z");
+  assert.ok(Math.abs(uv360Init.x - 0.5) < 1e-6);
+
+  ctx.setVRProjection("vr180");
+  const uv180 = gazeHitUV();
+  assert.ok(uv180, "switching to vr180 must keep inward normals and face forward -Z");
+  assert.ok(Math.abs(uv180.x - 0.5) < 1e-6);
+
+  ctx.setVRProjection("vr360");
+  const uv360Back = gazeHitUV();
+  assert.ok(uv360Back, "switching back to vr360 must stay inward and renderable");
+  assert.ok(Math.abs(uv360Back.x - 0.5) < 1e-6);
+});
+
+test("poster wall image prefetch abort cancels in-flight fetches without marking failures", async () => {
+  const markedFails = [];
+  const abortClicks = [];
+  const statusTextEl = { textContent: "" };
+  const abortBtnEl = {
+    style: {},
+    disabled: false,
+    addEventListener(_evt, fn) { abortClicks.push(fn); },
+  };
+  const statusEl = { style: {} };
+
+  const ctx = {
+    AbortController,
+    Set,
+    Promise,
+    Array,
+    setTimeout,
+    clearTimeout,
+    backendAvailable: true,
+    posterImageJob: null,
+    posterImageUserAborted: false,
+    posterWallSources: () => [{ id: "src-1", kind: "webdav", url: "http://127.0.0.1:5244/dav/" }],
+    pwLoadSource: () => ({ movies: [{ posterUrl: "http://127.0.0.1:5244/dav/a.jpg", thumbs: [] }] }),
+    pwReviveUrl: (u) => u,
+    pwEnsureSnapshotMounts: async () => {},
+    pwLoadImageFails: () => ({}),
+    pwShouldSkipImageFail: () => false,
+    pwImageFailKey: (u) => u,
+    pwMarkImageFailure: (u, s) => markedFails.push([u, s]),
+    pwClearImageFailure: () => {},
+    backendUrl: (p) => "/" + p,
+    document: {
+      getElementById: (id) => {
+        if (id === "posterImageStatus") return statusEl;
+        if (id === "posterImageStatusText") return statusTextEl;
+        if (id === "posterImageAbortBtn") return abortBtnEl;
+        return null;
+      },
+    },
+    fetch: (url, opts) => {
+      if (url === "/api/imgcache/status") {
+        return Promise.resolve({ ok: true, json: async () => ({ cached: [false] }) });
+      }
+      return new Promise((_resolve, reject) => {
+        if (opts && opts.signal) {
+          if (opts.signal.aborted) { reject(new Error("aborted")); return; }
+          opts.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        }
+      });
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext([
+    functionSource("pwRenderImageStatus"),
+    "const posterImageAbortBtn = document.getElementById('posterImageAbortBtn');",
+    "posterImageAbortBtn.addEventListener('click', () => { if (!posterImageJob) return; const job = posterImageJob; posterImageUserAborted = true; job.aborted = true; job.running = false; job.finished = true; if (job.controller) { try { job.controller.abort(); } catch {} } pwRenderImageStatus(); });",
+    functionSource("pwStartImagePrefetch"),
+  ].join("\n"), ctx);
+
+  // Also ensure the exact click handler in index.html wires abort cleanly
+  assert.match(html, /job\.controller\.abort\(\)/);
+  assert.match(html, /signal:\s*reqCtrl\.signal/);
+  assert.match(html, /posterImageUserAborted\s*=\s*false;/);
+
+  const runPromise = ctx.pwStartImagePrefetch();
+  for (let i = 0; i < 40 && !ctx.posterImageJob; i += 1) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.ok(ctx.posterImageJob && ctx.posterImageJob.running, "prefetch job should be running");
+  abortClicks[0]();
+  await runPromise;
+
+  assert.equal(ctx.posterImageUserAborted, true);
+  assert.equal(ctx.posterImageJob.aborted, true);
+  assert.equal(ctx.posterImageJob.running, false);
+  assert.deepEqual(markedFails, []);
 });

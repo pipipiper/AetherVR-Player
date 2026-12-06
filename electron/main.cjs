@@ -335,11 +335,13 @@ async function start() {
 
   // encoding：子进程输出编码。Windows 的 net.exe 始终以系统 OEM/GBK 代码页输出，
   // 直接按 UTF-8 解码会把中文共享名变成乱码（乱码共享名随后 net use 也连不上）
-  function runCommand(cmd, args, timeoutMs = 20000, encoding = 'utf8') {
+  function runCommand(cmd, args, timeoutMs = 20000, encoding = 'utf8', extraEnv = null) {
     return new Promise((resolve) => {
       let child;
       try {
-        child = require('child_process').spawn(cmd, args, { windowsHide: true });
+        const spawnOpts = { windowsHide: true };
+        if (extraEnv) spawnOpts.env = { ...process.env, ...extraEnv };
+        child = require('child_process').spawn(cmd, args, spawnOpts);
       } catch (err) {
         resolve({ ok: false, stdout: '', stderr: err.message });
         return;
@@ -365,6 +367,31 @@ async function start() {
         resolve({ ok: code === 0, stdout: decode(stdoutChunks), stderr: decode(stderrChunks) });
       });
     });
+  }
+
+  // Windows SMB 认证辅助：
+  // net.exe 会把以 / 或 - 开头的密码误当作命令行开关；遇到此类密码时改走
+  // WScript.Network.MapNetworkDrive，并通过环境变量传递口令，避免参数解析失败与注入风险。
+  function connectWinSmbShare(unc, user, pass) {
+    if (pass && (pass.startsWith('/') || pass.startsWith('-'))) {
+      const psScript = [
+        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+        '$net = New-Object -ComObject WScript.Network',
+        'if ($env:AETHER_SMB_USER) { $net.MapNetworkDrive("", $env:AETHER_SMB_UNC, $false, $env:AETHER_SMB_USER, $env:AETHER_SMB_PASS) }',
+        'else { $net.MapNetworkDrive("", $env:AETHER_SMB_UNC, $false) }',
+      ].join('; ');
+      return runCommand(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', psScript],
+        20000,
+        'utf8',
+        { AETHER_SMB_UNC: unc, AETHER_SMB_USER: user || '', AETHER_SMB_PASS: pass }
+      );
+    }
+    const args = ['use', unc];
+    if (pass) args.push(pass);
+    if (user) args.push(`/user:${user}`);
+    return runCommand('net', args, 20000, 'gbk');
   }
 
   // 列出 SMB 服务器上的共享名
@@ -393,11 +420,8 @@ async function start() {
     }
     if (process.platform === 'win32') {
       // 若提供了账号密码，先建立 IPC$ 凭据会话，避免禁用匿名访问的 NAS 拒绝 net view
-      if (user && !pass.startsWith('/') && !pass.startsWith('-')) {
-        const authArgs = ['use', `\\\\${host}\\IPC$`];
-        if (pass) authArgs.push(pass);
-        authArgs.push(`/user:${user}`);
-        await runCommand('net', authArgs, 15000, 'gbk');
+      if (user) {
+        await connectWinSmbShare(`\\\\${host}\\IPC$`, user, pass);
       }
       // net view \\host（net.exe 输出为系统 GBK 代码页，按 GBK 解码保中文共享名）
       const r = await runCommand('net', ['view', `\\\\${host}`], 20000, 'gbk');
@@ -435,19 +459,11 @@ async function start() {
     const user = String((payload && payload.user) || '').trim();
     const pass = String((payload && payload.password) || '');
     if (!host || !share) return { ok: false, error: '缺少主机或共享名' };
-    // net.exe 会把以 / 或 - 开头的口令当成选项，必须提前拒绝
-    if (pass.startsWith('/') || pass.startsWith('-')) {
-      return { ok: false, error: 'SMB 密码不能以 / 或 - 开头' };
-    }
 
     if (process.platform === 'win32') {
       const unc = `\\\\${host}\\${share}`;
-      // Windows: net use \\host\share pass /user:user（按 GBK 解码错误信息）
-      const args = ['use', unc];
-      if (pass) args.push(pass);
-      if (user) args.push(`/user:${user}`);
-      const r = await runCommand('net', args, 20000, 'gbk');
-      // net use 如果已经连过可能会返回 "已建立连接" 或 code 0，尝试直接 stat unc
+      const r = await connectWinSmbShare(unc, user, pass);
+      // net use / MapNetworkDrive 如果已经连过可能会报错但实际可用，尝试直接 stat unc
       try {
         await fs.promises.stat(unc);
         return { ok: true, localPath: unc };
@@ -470,9 +486,10 @@ async function start() {
       }
 
       // 构造 mount_smbfs //user:pass@host/share mountDir
-      const encUser = encodeURIComponent(user);
+      const effectiveUser = user || (pass ? 'guest' : '');
+      const encUser = encodeURIComponent(effectiveUser);
       const encPass = encodeURIComponent(pass);
-      const auth = user ? `${encUser}${pass ? ':' + encPass : ''}@` : '';
+      const auth = effectiveUser ? `${encUser}${pass ? ':' + encPass : ''}@` : '';
       const smbUrl = `//${auth}${host}/${encodeURIComponent(share)}`;
       const r = await runCommand('mount_smbfs', [smbUrl, mountDir]);
       if (!r.ok) {

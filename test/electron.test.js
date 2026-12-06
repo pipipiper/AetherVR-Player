@@ -35,6 +35,9 @@ test("desktop SMB handles encoded credentials, spaced share names, mountpoint ch
   assert.match(main, /\$\{prefix\}_\$\{hash\}/);
   assert.match(main, /\/\^\(\.\+\?\)\\s\+\(Disk\|IPC\)\\b\//);
   assert.match(main, /runCommand\('net', args, 20000, 'gbk'\)/);
+  assert.doesNotMatch(main, /SMB 密码不能以/);
+  assert.match(main, /function connectWinSmbShare\(/);
+  assert.match(main, /MapNetworkDrive/);
   assert.match(html, /smbMountRoots\s*=\s*new Map\(\)/);
 });
 

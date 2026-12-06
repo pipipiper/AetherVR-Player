@@ -5157,7 +5157,6 @@
 
                     // Create sphere geometry
                     const geometry = createVRProjectionGeometry(defaultVrProjection);
-                    geometry.scale(-1, 1, 1); // Invert the sphere
 
                     // Create video texture
                     videoTexture = new THREE.VideoTexture(videoPlayer);
@@ -5191,9 +5190,14 @@
         }
 
         function createVRProjectionGeometry(projection) {
-            // 180° 只有半球，经度 pi；不能把它重复拉伸到完整球体。
-            return new THREE.SphereGeometry(500, 60, 40, 0,
+            // 180° 前方半球（phiStart=pi 使 UV 中心正对相机 -Z 视线）；
+            // 360° 完整球体（phiStart=pi/2 使 UV 中心正对 -Z），统一在内部翻转法线朝向球心，
+            // 避免 setVRProjection 切换画幅时漏掉 scale(-1,1,1) 导致背面剔除全黑。
+            const phiStart = projection === 'vr180' ? Math.PI : Math.PI / 2;
+            const geometry = new THREE.SphereGeometry(500, 60, 40, phiStart,
                 projection === 'vr180' ? Math.PI : Math.PI * 2);
+            geometry.scale(-1, 1, 1);
+            return geometry;
         }
         function syncProjectionControls() {
             if (typeof syncVrFormatUI === 'function') {
@@ -9815,6 +9819,18 @@
             });
             return items;
         }
+        function normalizeWebdavHrefPath(hrefOrPath) {
+            let p = String(hrefOrPath || '').trim();
+            if (/^https?:\/\//i.test(p)) {
+                p = p.replace(/^https?:\/\/[^/]+/i, '');
+            }
+            p = safeDecode(p).replace(/\/+/g, '/').replace(/\/$/, '');
+            try { p = p.normalize('NFC'); } catch {}
+            return p || '/';
+        }
+        function isWebdavSelfEntry(itemHref, baseUrlObj) {
+            return normalizeWebdavHrefPath(itemHref) === normalizeWebdavHrefPath(baseUrlObj && baseUrlObj.pathname);
+        }
 
         function setWebdavFormVisible(visible) {
             // 新设计：连接信息已移入独立的连接弹窗，右侧面板只展示纯净文件列表
@@ -9955,7 +9971,7 @@
 
             currentWebdavPath = targetPath;
             restoreCloudSort();
-            if (cloudBrowserPathText) cloudBrowserPathText.textContent = fullPath;
+            if (cloudBrowserPathText) cloudBrowserPathText.textContent = safeDecode(u.pathname);
             const cacheKey = cloudDirCacheKey('webdav', targetPath);
             if (!force) {
                 const cached = cloudDirCache.get(cacheKey);
@@ -9998,13 +10014,9 @@
             webdavLastItems = items;
             webdavLastBase = baseUrlObj;
             cloudBrowserFileList.innerHTML = '';
-            if (cloudBrowserPathText) cloudBrowserPathText.textContent = baseUrlObj.pathname;
+            if (cloudBrowserPathText) cloudBrowserPathText.textContent = safeDecode(baseUrlObj.pathname);
 
-            const currentNorm = baseUrlObj.pathname.replace(/\/$/, '');
-            const filtered = items.filter(it => {
-                const norm = it.href.replace(/\/$/, '');
-                return norm !== currentNorm && norm !== currentNorm.slice(baseUrlObj.origin.length);
-            });
+            const filtered = items.filter(it => !isWebdavSelfEntry(it.href, baseUrlObj));
 
             if (!filtered.length) {
                 cloudBrowserFileList.innerHTML = '<div class="cb-empty"><i class="fa-solid fa-folder-open"></i><span>此目录为空</span></div>';
@@ -10629,7 +10641,7 @@
             return p === '/' ? '' : p;
         }
         function pwSetPathLabel(path) {
-            const label = pwPathLabel(path);
+            const label = safeDecode(pwPathLabel(path));
             posterWallPathText.textContent = label;
             posterWallPathText.style.display = label ? '' : 'none';
         }
@@ -11500,7 +11512,7 @@
             if (!src) return;
             posterWallPickPath = path;
             pwSetPathLabel(path);
-            if (cloudBrowserPathText) cloudBrowserPathText.textContent = path;
+            if (cloudBrowserPathText) cloudBrowserPathText.textContent = safeDecode(path);
             cloudBrowserFileList.innerHTML = '<div class="cb-empty">'
                 + '<i class="fa-solid fa-spinner fa-spin"></i><span>读取目录…</span></div>';
 
@@ -11519,11 +11531,7 @@
                     const xmlText = await resp.text();
                     const baseObj = new URL(posterWallUrlFor(src.url, path));
                     const all = parseWebdavXml(xmlText, baseObj.origin);
-                    const curNorm = baseObj.pathname.replace(/\/$/, '');
-                    items = all.filter((it) => {
-                        const norm = it.href.replace(/\/$/, '');
-                        return norm !== curNorm && norm !== curNorm.slice(baseObj.origin.length);
-                    });
+                    items = all.filter((it) => !isWebdavSelfEntry(it.href, baseObj));
                 } else {
                     items = path === '/' ? await pwListSmbRoot(src) : await pwListSmbDir(src, path);
                 }
@@ -11609,7 +11617,8 @@
         async function pwScan(rootPath, mode) {
             const src = posterWallCurrentSource();
             if (!src) return;
-            // 主动重新扫描时重置图片失败记录，允许之前缺图的影片重新尝试
+            // 主动重新扫描时重置图片失败记录与终止标记，允许之前缺图的影片重新尝试
+            posterImageUserAborted = false;
             pwResetImageFailures();
 
             if (posterScanAbort) posterScanAbort.aborted = true;
@@ -11681,12 +11690,8 @@
                     const xmlText = await resp.text();
                     const baseObj = new URL(posterWallUrlFor(src.url, path));
                     const items = parseWebdavXml(xmlText, baseObj.origin);
-                    const curNorm = baseObj.pathname.replace(/\/$/, '');
                     return {
-                        items: items.filter((it) => {
-                            const norm = it.href.replace(/\/$/, '');
-                            return norm !== curNorm && norm !== curNorm.slice(baseObj.origin.length);
-                        }),
+                        items: items.filter((it) => !isWebdavSelfEntry(it.href, baseObj)),
                     };
                 } catch {
                     return { retry: true };
@@ -12522,6 +12527,7 @@
         }
         // ── 启动后台图片预加载：不进入海报墙也逐张落缓存 ─────────────
         let posterImageJob = null;
+        let posterImageUserAborted = false;
         const PW_IMG_FAIL_KEY = 'aethervr-img-fail-v1';
 
         function pwImageFailKey(url) {
@@ -12599,14 +12605,27 @@
         const posterImageAbortBtn = document.getElementById('posterImageAbortBtn');
         if (posterImageAbortBtn) {
             posterImageAbortBtn.addEventListener('click', () => {
-                if (!posterImageJob || !posterImageJob.running) return;
-                posterImageJob.aborted = true;
+                if (!posterImageJob) return;
+                const job = posterImageJob;
+                posterImageUserAborted = true;
+                job.aborted = true;
+                job.running = false;
+                job.finished = true;
+                if (job.controller) {
+                    try { job.controller.abort(); } catch {}
+                }
                 pwRenderImageStatus();
+                setTimeout(() => {
+                    if (posterImageJob === job) {
+                        posterImageJob = null;
+                        pwRenderImageStatus();
+                    }
+                }, 2500);
             });
         }
 
         async function pwStartImagePrefetch() {
-            if (!backendAvailable) return;   // 静态托管没有代理/本地文件接口
+            if (!backendAvailable || posterImageUserAborted) return;   // 静态托管无代理/本地文件接口；用户已终止则不重启
             if (posterImageJob && posterImageJob.running) return;
 
             // 汇总所有来源快照里引用的图片（封面/剧照/预览图），URL 去重
@@ -12671,9 +12690,11 @@
             tasks.length = 0;
             tasks.push(...missing);
 
+            if (posterImageUserAborted) return;
             const job = {
                 running: true, aborted: false, finished: false,
                 total: tasks.length, done: 0, failed: 0,
+                controller: new AbortController(),
             };
             posterImageJob = job;
             pwRenderImageStatus();
@@ -12683,8 +12704,13 @@
                 while (idx < tasks.length && !job.aborted) {
                     const url = tasks[idx++];
                     let status = 0;
+                    const reqCtrl = new AbortController();
+                    const onJobAbort = () => reqCtrl.abort();
+                    job.controller.signal.addEventListener('abort', onJobAbort, { once: true });
+                    const reqTimer = setTimeout(() => reqCtrl.abort(), 25000);
                     try {
-                        const resp = await fetch(url, { cache: 'default' });
+                        const resp = await fetch(url, { cache: 'default', signal: reqCtrl.signal });
+                        if (job.aborted) break;
                         status = resp.status;
                         if (!resp.ok) {
                             job.failed++;
@@ -12692,11 +12718,16 @@
                         } else {
                             // 必须读完数据，/proxy 才会把图片写入本地缓存
                             await resp.arrayBuffer();
+                            if (job.aborted) break;
                             pwClearImageFailure(url);
                         }
                     } catch {
+                        if (job.aborted) break;
                         job.failed++;
                         pwMarkImageFailure(url, 0);
+                    } finally {
+                        clearTimeout(reqTimer);
+                        job.controller.signal.removeEventListener('abort', onJobAbort);
                     }
                     job.done++;
                     pwRenderImageStatus();
@@ -12704,6 +12735,12 @@
             };
             // 小并发后台加载，避免触发网盘限流
             await Promise.all(Array.from({ length: 2 }, worker));
+            if (job.aborted) {
+                job.running = false;
+                job.finished = true;
+                pwRenderImageStatus();
+                return;
+            }
             job.running = false;
             job.finished = true;
             pwRenderImageStatus();
