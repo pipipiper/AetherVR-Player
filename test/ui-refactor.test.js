@@ -204,7 +204,7 @@ test("setVRProjection keeps inward normals and forward gaze centered for 180° a
 
   const uv360Init = gazeHitUV();
   assert.ok(uv360Init, "initial vr360 geometry must face inward along -Z");
-  assert.ok(Math.abs(uv360Init.x - 0.5) < 1e-6);
+  assert.ok(Math.abs(uv360Init.x - 0.75) < 1e-6);
 
   ctx.setVRProjection("vr180");
   const uv180 = gazeHitUV();
@@ -214,7 +214,7 @@ test("setVRProjection keeps inward normals and forward gaze centered for 180° a
   ctx.setVRProjection("vr360");
   const uv360Back = gazeHitUV();
   assert.ok(uv360Back, "switching back to vr360 must stay inward and renderable");
-  assert.ok(Math.abs(uv360Back.x - 0.5) < 1e-6);
+  assert.ok(Math.abs(uv360Back.x - 0.75) < 1e-6);
 });
 
 test("poster wall image prefetch abort cancels in-flight fetches without marking failures", async () => {

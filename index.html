@@ -5190,14 +5190,22 @@
         }
 
         function createVRProjectionGeometry(projection) {
-            // 180° 前方半球（phiStart=pi 使 UV 中心正对相机 -Z 视线）；
-            // 360° 完整球体（phiStart=pi/2 使 UV 中心正对 -Z），统一在内部翻转法线朝向球心，
-            // 避免 setVRProjection 切换画幅时漏掉 scale(-1,1,1) 导致背面剔除全黑。
-            const phiStart = projection === 'vr180' ? Math.PI : Math.PI / 2;
+            // 360° 完整球体保持 phiStart=0（与 AetherPlayerCore 及历代桌面端一致：-Z 正前方对应 u=0.75）；
+            // 180° 前方半球使用 phiStart=pi（使画面中心 u=0.50 对齐 -Z 视线），并统一内置翻转法线朝向球心。
+            const phiStart = projection === 'vr180' ? Math.PI : 0;
             const geometry = new THREE.SphereGeometry(500, 60, 40, phiStart,
                 projection === 'vr180' ? Math.PI : Math.PI * 2);
             geometry.scale(-1, 1, 1);
             return geometry;
+        }
+        function resetVRViewOrientation() {
+            rotation.x = 0;
+            rotation.y = 0;
+            if (camera) {
+                camera.rotation.set(0, 0, 0);
+                camera.fov = baseFov;
+                camera.updateProjectionMatrix();
+            }
         }
         function syncProjectionControls() {
             if (typeof syncVrFormatUI === 'function') {
@@ -5644,6 +5652,7 @@
             bigPlayBtn.classList.remove('active');
             isSbsVideo = false;
             sbsOverride = 'auto';
+            if (typeof resetVRViewOrientation === 'function') resetVRViewOrientation();
             if (typeof syncVrFormatUI === 'function') syncVrFormatUI();
 
             // Create object URL for the video
@@ -6202,6 +6211,9 @@
             bigPlayBtn.classList.remove('active');
             isSbsVideo = false;
             sbsOverride = 'auto';
+            if (!isTranscodePlaylistUrl(playable) && typeof resetVRViewOrientation === 'function') {
+                resetVRViewOrientation();
+            }
             if (typeof syncVrFormatUI === 'function') syncVrFormatUI();
 
             const generation = ++mediaLoadGeneration;
@@ -6648,6 +6660,7 @@
             // A-B 循环是当前影片的状态，停止/换片必须清掉，避免串到下一部
             loopPointA = null;
             loopPointB = null;
+            if (typeof resetVRViewOrientation === 'function') resetVRViewOrientation();
             try { updateLoopAbUI(); } catch { /* 初始化早期 */ }
             document.body.classList.remove('has-video');
             document.querySelector('.container')?.classList.remove('has-video');
@@ -7801,13 +7814,7 @@
         if (recenterBtn) {
             recenterBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                rotation.x = 0;
-                rotation.y = 0;
-                if (camera) {
-                    camera.rotation.set(0, 0, 0);
-                    camera.fov = baseFov;
-                    camera.updateProjectionMatrix();
-                }
+                resetVRViewOrientation();
                 showSpatialToast('视角已复位正前方');
             });
         }
