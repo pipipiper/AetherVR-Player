@@ -567,10 +567,11 @@ function probeRemoteMedia(target, res, cred, isLocal = false) {
   });
 }
 
-process.on("SIGTERM", () => { stopHlsSession(); process.exit(0); });
-process.on("SIGINT", () => { stopHlsSession(); process.exit(0); });
+process.on("SIGTERM", () => { stopHlsSession(); destroyAllUpstreamAgents(); process.exit(0); });
+process.on("SIGINT", () => { stopHlsSession(); destroyAllUpstreamAgents(); process.exit(0); });
 process.on("exit", () => {
   stopHlsSession();
+  destroyAllUpstreamAgents();
   try { fs.rmSync(HLS_ROOT, { recursive: true, force: true }); } catch {}
 });
 
@@ -687,15 +688,117 @@ async function resolveMediaTarget(rawTarget) {
   return { isLocal: false, target: absolute.href };
 }
 
+/* ── 上游 HTTP 连接池管理与自愈（防半死 keep-alive socket 卡死）───────── */
+const UPSTREAM_IDLE_ROTATE_MS = 20 * 1000;
+const webdavHttpAgent = new http.Agent({ keepAlive: true, keepAliveMsecs: 10000, maxSockets: 16, maxFreeSockets: 4 });
+const webdavHttpsAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 10000, maxSockets: 16, maxFreeSockets: 4 });
+const proxyHttpAgent = new http.Agent({ keepAlive: true, keepAliveMsecs: 10000, maxSockets: 24, maxFreeSockets: 4 });
+const proxyHttpsAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 10000, maxSockets: 24, maxFreeSockets: 4 });
+const upstreamLastActivity = new Map();
+
+function destroyAgentFreeSockets(agent) {
+  if (!agent || !agent.freeSockets) return;
+  for (const list of Object.values(agent.freeSockets)) {
+    if (!Array.isArray(list)) continue;
+    for (const sock of [...list]) {
+      try { sock.destroy(); } catch { /* 忽略已关闭 socket */ }
+    }
+  }
+}
+
+function getManagedAgent(u, kind) {
+  const isHttps = u.protocol === "https:";
+  if (kind === "webdav") return isHttps ? webdavHttpsAgent : webdavHttpAgent;
+  return isHttps ? proxyHttpsAgent : proxyHttpAgent;
+}
+
+function selectUpstreamAgent(u, kind, forceFresh = false) {
+  if (forceFresh) return false;
+  const agent = getManagedAgent(u, kind);
+  const key = `${kind}:${u.origin}`;
+  const now = Date.now();
+  const last = upstreamLastActivity.get(key) || 0;
+  if (last > 0 && now - last > UPSTREAM_IDLE_ROTATE_MS) {
+    destroyAgentFreeSockets(agent);
+  }
+  if (upstreamLastActivity.size > 256) upstreamLastActivity.clear();
+  upstreamLastActivity.set(key, now);
+  return agent;
+}
+
+function markUpstreamActivity(u, kind) {
+  if (!u || !u.origin) return;
+  if (upstreamLastActivity.size > 256) upstreamLastActivity.clear();
+  upstreamLastActivity.set(`${kind}:${u.origin}`, Date.now());
+}
+
+function isRetryableUpstreamError(err) {
+  const code = err && err.code;
+  if (["ECONNRESET", "EPIPE", "ECONNABORTED", "ETIMEDOUT", "ERR_SOCKET_CLOSED"].includes(code)) return true;
+  const msg = String((err && err.message) || err || "");
+  return /socket hang up|header timeout|idle socket|upstream timeout|ECONNRESET|EPIPE/i.test(msg);
+}
+
+function hasExplicitRetryAfter(headers) {
+  const raw = headers && headers["retry-after"];
+  return raw !== undefined && raw !== null && String(raw).trim() !== "";
+}
+
+function parseRetryAfterMs(headers, attempt = 0) {
+  const raw = headers && headers["retry-after"];
+  const n = Number(raw);
+  if (Number.isFinite(n) && n > 0) {
+    return Math.min(5000, Math.max(800, Math.round(n * 1000)));
+  }
+  return Math.min(4500, 1200 * (attempt + 1));
+}
+
+function waitBackoff(ms, res, req = null) {
+  return new Promise((resolve) => {
+    if ((res && (res.writableEnded || res.destroyed)) || (req && req.aborted)) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(!(res && (res.writableEnded || res.destroyed)) && !(req && req.aborted));
+    }, ms);
+    timer.unref?.();
+    const abortWait = () => {
+      clearTimeout(timer);
+      cleanup();
+      resolve(false);
+    };
+    const cleanup = () => {
+      res?.off("close", abortWait);
+      req?.off("aborted", abortWait);
+    };
+    res?.once("close", abortWait);
+    req?.once("aborted", abortWait);
+  });
+}
+
+function nextCredForRedirect(currentUrl, nextUrl, cred) {
+  return currentUrl.origin === nextUrl.origin ? cred : null;
+}
+
+function destroyAllUpstreamAgents() {
+  for (const agent of [webdavHttpAgent, webdavHttpsAgent, proxyHttpAgent, proxyHttpsAgent]) {
+    try { agent.destroy(); } catch { /* 忽略清理错误 */ }
+  }
+  upstreamLastActivity.clear();
+}
+
 /* 远程链接预检：只取前 2KB（Range），判断上游返回的是不是视频数据。
  * OpenList/网盘路径错误、签名过期、权限不足时返回的是 JSON/HTML，
  * 直接交给播放器只会得到误导性的「无法解码」。 */
-function preflightRemote(target, redirects = 0, cred = null) {
+function preflightRemote(target, redirects = 0, cred = null, forceFresh = false) {
   return new Promise((resolve) => {
     let u;
     try { u = new URL(target); } catch { return resolve({ error: "链接格式不正确" }); }
     resolveSafeTarget(u).then((resolved) => {
       const lib = u.protocol === "https:" ? https : http;
+      const agent = selectUpstreamAgent(u, "webdav", forceFresh);
       const headers = {
         "Host": u.host,
         "User-Agent": "Mozilla/5.0",
@@ -715,14 +818,21 @@ function preflightRemote(target, redirects = 0, cred = null) {
         port: u.port || (u.protocol === "https:" ? 443 : 80),
         path: `${u.pathname}${u.search}`,
         headers,
-        timeout: 10000,
+        agent,
+        timeout: 8000,
       };
       if (u.protocol === "https:" && !net.isIP(u.hostname)) options.servername = u.hostname;
+      let gotResponse = false;
+      let settled = false;
       const preq = lib.get(options, (pres) => {
+        gotResponse = true;
+        markUpstreamActivity(u, "webdav");
         if ([301, 302, 303, 307, 308].includes(pres.statusCode) && pres.headers.location) {
           pres.resume();
+          settled = true;
           if (redirects >= 5) return resolve({ error: "重定向次数过多" });
-          return resolve(preflightRemote(new URL(pres.headers.location, u).href, redirects + 1, cred));
+          const nextUrl = new URL(pres.headers.location, u);
+          return resolve(preflightRemote(nextUrl.href, redirects + 1, nextCredForRedirect(u, nextUrl, cred), false));
         }
         const ct = (pres.headers["content-type"] || "").toLowerCase();
         const status = pres.statusCode;
@@ -733,6 +843,8 @@ function preflightRemote(target, redirects = 0, cred = null) {
             if (snippet.length >= 300) pres.destroy();
           });
           pres.on("close", () => {
+            if (settled) return;
+            settled = true;
             const detail = snippet.replace(/\s+/g, " ").trim().slice(0, 200);
             resolve({
               error: `上游返回 HTTP ${status}（内容类型 ${ct || "未知"}），不是视频数据。`
@@ -743,16 +855,41 @@ function preflightRemote(target, redirects = 0, cred = null) {
           pres.resume();
           return;
         }
+        settled = true;
         pres.destroy();
         resolve({ ok: true });
       });
-      preq.on("timeout", () => { preq.destroy(); resolve({ error: "连接上游超时（10 秒无响应）" }); });
-      preq.on("error", (e) => resolve({ error: "无法连接上游：" + e.message }));
+      preq.on("timeout", () => {
+        if (settled) return;
+        if (!gotResponse && !forceFresh) {
+          settled = true;
+          destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+          preq.destroy();
+          resolve(preflightRemote(target, redirects, cred, true));
+          return;
+        }
+        settled = true;
+        preq.destroy();
+        resolve({ error: "连接上游超时（8 秒无响应）" });
+      });
+      preq.on("error", (e) => {
+        if (settled) return;
+        if (!gotResponse && !forceFresh && isRetryableUpstreamError(e)) {
+          settled = true;
+          destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+          resolve(preflightRemote(target, redirects, cred, true));
+          return;
+        }
+        settled = true;
+        resolve({ error: "无法连接上游：" + e.message });
+      });
     }).catch((e) => resolve({ error: e.message }));
   });
 }
 
-async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey = null) {  let u;  try {
+async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey = null, allowReqAuth = true, forceFresh = false, rateRetry = 0) {
+  let u;
+  try {
     u = new URL(target);
   } catch {
     res.writeHead(400).end("Bad proxy URL");
@@ -764,7 +901,7 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
   // 图片缓存优先：命中直接返回，完全不访问线上（海报墙封面秒出/离线可显示）
   const targetExt = path.extname(u.pathname).toLowerCase();
   const cacheableImage = IMAGE_CACHE_EXTS.has(targetExt) && req.method !== "HEAD";
-  if (cacheableImage && redirects === 0) {
+  if (cacheableImage && redirects === 0 && !forceFresh) {
     const cached = await readImageCache(cacheKey, targetExt);
     if (cached) {
       const lastMod = new Date(cached.mtimeMs).toUTCString();
@@ -784,18 +921,21 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
     res.writeHead(403).end(err.message);
     return;
   }
+  if (req.aborted || res.writableEnded) return;
   const lib = u.protocol === "https:" ? https : http;
+  const agent = selectUpstreamAgent(u, "proxy", forceFresh);
   const headers = {
     "Host": u.host,
     "User-Agent": req.headers["user-agent"] || "Mozilla/5.0",
     "Accept": req.headers.accept || "*/*",
   };
-  // 优先用 cred 参数（服务端内部探测/转码用），其次沿用浏览器请求头
+  // 优先用 cred 参数（服务端内部探测/转码用），其次仅同源链路沿用浏览器请求头；
+  // 跨源 302 到签名 CDN（阿里云/115/S3）时必须剥离 Authorization，防止 400/403 拒访或凭据泄露
   const credAuth = decodeUpstreamCred(cred);
   if (credAuth) {
     headers.Authorization = "Basic "
       + Buffer.from(`${credAuth.username}:${credAuth.password}`).toString("base64");
-  } else if (req.headers.authorization) {
+  } else if (allowReqAuth && req.headers.authorization) {
     headers.Authorization = req.headers.authorization;
   }
   if (req.headers.range) headers.Range = req.headers.range;
@@ -806,19 +946,68 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
     port: u.port || (u.protocol === "https:" ? 443 : 80),
     path: `${u.pathname}${u.search}`,
     headers,
+    agent,
   };
   if (u.protocol === "https:" && !net.isIP(u.hostname)) options.servername = u.hostname;
+  let gotResponse = false;
+  let settled = false;
+  let activePres = null;
+  let headerTimer = null;
+  const onReqAborted = () => abortUpstream();
+  const onResClose = () => {
+    if (!res.writableEnded) abortUpstream();
+  };
+  const cleanupWatchers = () => {
+    clearTimeout(headerTimer);
+    req.off("aborted", onReqAborted);
+    res.off("close", onResClose);
+  };
+  function abortUpstream() {
+    settled = true;
+    cleanupWatchers();
+    if (!preq.destroyed) preq.destroy();
+    if (activePres && !activePres.destroyed) activePres.destroy();
+  }
   const preq = lib.get(options, (pres) => {
+    gotResponse = true;
+    activePres = pres;
+    clearTimeout(headerTimer);
+    markUpstreamActivity(u, "proxy");
     if (
       [301, 302, 303, 307, 308].includes(pres.statusCode) &&
       pres.headers.location
     ) {
+      settled = true;
+      cleanupWatchers();
       pres.resume();
       if (redirects >= 5) {
         res.writeHead(502).end("Too many redirects");
         return;
       }
-      proxyVideo(new URL(pres.headers.location, u).href, req, res, redirects + 1, cred, cacheKey);
+      const nextUrl = new URL(pres.headers.location, u);
+      const sameOrigin = nextUrl.origin === u.origin;
+      proxyVideo(
+        nextUrl.href,
+        req,
+        res,
+        redirects + 1,
+        nextCredForRedirect(u, nextUrl, cred),
+        cacheKey,
+        allowReqAuth && sameOrigin,
+        false,
+        rateRetry
+      );
+      return;
+    }
+    if ((pres.statusCode === 429 || pres.statusCode === 503) && hasExplicitRetryAfter(pres.headers) && rateRetry < 1 && !req.aborted && !res.writableEnded && !res.headersSent) {
+      settled = true;
+      cleanupWatchers();
+      pres.resume();
+      const delayMs = parseRetryAfterMs(pres.headers, rateRetry);
+      waitBackoff(delayMs, res, req).then((shouldContinue) => {
+        if (!shouldContinue || res.headersSent) return;
+        proxyVideo(target, req, res, redirects, cred, cacheKey, allowReqAuth, false, rateRetry + 1);
+      });
       return;
     }
     const h = {
@@ -837,6 +1026,8 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
     h["Content-Type"] = ct;
     // 代理绝不能把上游 HTML 当同源页面回传（否则可读取本机 token / IPC）
     if (/^\s*(text\/html|application\/xhtml\+xml)/i.test(ct)) {
+      settled = true;
+      cleanupWatchers();
       pres.resume();
       res.writeHead(502, {
         "Content-Type": "text/plain; charset=utf-8",
@@ -852,11 +1043,13 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
       let tooLarge = false;
       const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
       pres.on("data", (c) => {
+        markUpstreamActivity(u, "proxy");
         if (tooLarge) return;
         total += c.length;
         if (total > MAX_IMAGE_BYTES) {
           tooLarge = true;
           chunks.length = 0;
+          cleanupWatchers();
           pres.destroy();
           if (!res.headersSent) {
             res.writeHead(502, {
@@ -869,6 +1062,7 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
         chunks.push(c);
       });
       pres.on("end", () => {
+        cleanupWatchers();
         if (tooLarge) return;
         const buf = Buffer.concat(chunks);
         writeImageCache(imageCacheFile(cacheKey, targetExt), buf);
@@ -876,22 +1070,53 @@ async function proxyVideo(target, req, res, redirects = 0, cred = null, cacheKey
         res.writeHead(200, h);
         res.end(buf);
       });
-      pres.on("error", () => { if (!tooLarge && !res.headersSent) res.writeHead(502); if (!tooLarge) res.end(); });
+      pres.on("error", () => {
+        cleanupWatchers();
+        if (!tooLarge && !res.headersSent) res.writeHead(502);
+        if (!tooLarge && !res.writableEnded) res.end();
+      });
       return;
     }
+    pres.on("data", () => markUpstreamActivity(u, "proxy"));
+    pres.once("end", cleanupWatchers);
+    pres.once("error", () => {
+      cleanupWatchers();
+      if (!res.writableEnded) res.destroy();
+    });
     res.writeHead(pres.statusCode, h);
     if (!cacheableImage) trackMediaStream(pres, res);
     pres.pipe(res);
   });
+  headerTimer = setTimeout(() => {
+    if (gotResponse || settled) return;
+    if (!forceFresh && !req.aborted && !res.writableEnded && !res.headersSent) {
+      settled = true;
+      cleanupWatchers();
+      destroyAgentFreeSockets(getManagedAgent(u, "proxy"));
+      preq.destroy();
+      proxyVideo(target, req, res, redirects, cred, cacheKey, allowReqAuth, true);
+      return;
+    }
+    preq.destroy(Object.assign(new Error("Upstream header timeout"), { code: "ETIMEDOUT" }));
+  }, 10000);
+  headerTimer.unref?.();
   preq.on("error", (e) => {
+    if (settled) return;
+    if (!gotResponse && !forceFresh && !req.aborted && !res.writableEnded && !res.headersSent && isRetryableUpstreamError(e)) {
+      settled = true;
+      cleanupWatchers();
+      destroyAgentFreeSockets(getManagedAgent(u, "proxy"));
+      proxyVideo(target, req, res, redirects, cred, cacheKey, allowReqAuth, true);
+      return;
+    }
+    settled = true;
+    cleanupWatchers();
     if (!res.headersSent) res.writeHead(502);
-    res.end("Proxy error: " + e.message);
+    if (!res.writableEnded) res.end("Proxy error: " + e.message);
   });
-  preq.setTimeout(UPSTREAM_IDLE_TIMEOUT_MS, () => preq.destroy(new Error("Upstream timeout")));
-  req.on("aborted", () => preq.destroy());
-  res.on("close", () => {
-    if (!res.writableEnded) preq.destroy();
-  });
+  preq.setTimeout(UPSTREAM_IDLE_TIMEOUT_MS, () => preq.destroy(Object.assign(new Error("Upstream timeout"), { code: "ETIMEDOUT" })));
+  req.once("aborted", onReqAborted);
+  res.once("close", onResClose);
 }
 
 function clientIp(req) {
@@ -1129,16 +1354,18 @@ const requestHandler = async (req, res) => {
   </D:prop>
 </D:propfind>`;
 
-        const executePropfind = async (targetUrl, redirectCount = 0) => {
+        const executePropfind = async (targetUrl, redirectCount = 0, allowAuth = true, forceFresh = false, rateRetry = 0) => {
           if (redirectCount > 5) {
             res.writeHead(502, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ error: "WebDAV 重定向过多 (Too many redirects)" }));
             return;
           }
+          if (res.writableEnded) return;
 
           const u = new URL(targetUrl);
           const resolved = await resolveSafeTarget(u);
           const lib = u.protocol === "https:" ? https : http;
+          const agent = selectUpstreamAgent(u, "webdav", forceFresh);
           const headers = {
             "Host": u.host,
             "User-Agent": "AetherVR-WebDAV-Client/1.0",
@@ -1146,7 +1373,7 @@ const requestHandler = async (req, res) => {
             "Content-Type": "application/xml; charset=utf-8",
             "Content-Length": Buffer.byteLength(propfindBody),
           };
-          if (username || password) {
+          if (allowAuth && (username || password)) {
             headers["Authorization"] = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
           }
           const options = {
@@ -1157,18 +1384,51 @@ const requestHandler = async (req, res) => {
             port: u.port || (u.protocol === "https:" ? 443 : 80),
             path: `${u.pathname}${u.search}`,
             headers,
-            timeout: 15000,
+            agent,
+            timeout: 10000,
           };
           if (u.protocol === "https:" && !net.isIP(u.hostname)) options.servername = u.hostname;
 
+          let gotResponse = false;
+          let settled = false;
+          const onResClose = () => {
+            if (!res.writableEnded) {
+              settled = true;
+              preq.destroy();
+            }
+          };
+          const cleanupWatchers = () => {
+            req.off("aborted", onResClose);
+            res.off("close", onResClose);
+          };
           const preq = lib.request(options, (pres) => {
-            // 支持 301, 302, 307, 308 重定向自动跟随
+            gotResponse = true;
+            markUpstreamActivity(u, "webdav");
+            // 支持 301, 302, 307, 308 重定向自动跟随（跨站剥离认证头）
             if ([301, 302, 307, 308].includes(pres.statusCode) && pres.headers.location) {
+              settled = true;
+              cleanupWatchers();
               pres.resume();
-              const nextUrl = new URL(pres.headers.location, u).href;
-              executePropfind(nextUrl, redirectCount + 1).catch(err => {
+              const nextUrl = new URL(pres.headers.location, u);
+              executePropfind(nextUrl.href, redirectCount + 1, allowAuth && nextUrl.origin === u.origin, false, rateRetry).catch(err => {
                 if (!res.headersSent) {
                   res.writeHead(500, { "Content-Type": "application/json" });
+                  res.end(JSON.stringify({ error: err.message }));
+                }
+              });
+              return;
+            }
+            if ((pres.statusCode === 429 || pres.statusCode === 503) && hasExplicitRetryAfter(pres.headers) && rateRetry < 2 && !res.writableEnded) {
+              settled = true;
+              cleanupWatchers();
+              pres.resume();
+              const delayMs = parseRetryAfterMs(pres.headers, rateRetry);
+              waitBackoff(delayMs, res, req).then((shouldContinue) => {
+                if (!shouldContinue || res.headersSent) return;
+                return executePropfind(targetUrl, redirectCount, allowAuth, false, rateRetry + 1);
+              }).catch((err) => {
+                if (!res.headersSent && !res.writableEnded) {
+                  res.writeHead(502, { "Content-Type": "application/json" });
                   res.end(JSON.stringify({ error: err.message }));
                 }
               });
@@ -1177,24 +1437,76 @@ const requestHandler = async (req, res) => {
 
             let xml = "";
             pres.setEncoding("utf8");
-            pres.on("data", (chunk) => { xml += chunk; });
+            pres.on("data", (chunk) => {
+              markUpstreamActivity(u, "webdav");
+              xml += chunk;
+            });
             pres.on("end", () => {
+              cleanupWatchers();
+              if (settled || res.writableEnded) return;
+              settled = true;
               if (pres.statusCode >= 200 && pres.statusCode < 300) {
                 res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8" });
                 res.end(xml);
               } else {
                 res.writeHead(pres.statusCode, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ error: `WebDAV 服务器返回 ${pres.statusCode}`, status: pres.statusCode }));
+                const errText = pres.statusCode === 429
+                  ? "WebDAV 服务器返回 429（请求受限或登录失败次数过多被临时锁定，请稍候再试）"
+                  : `WebDAV 服务器返回 ${pres.statusCode}`;
+                res.end(JSON.stringify({ error: errText, status: pres.statusCode }));
               }
             });
+            pres.on("error", (err) => {
+              cleanupWatchers();
+              if (settled || res.headersSent || res.writableEnded) return;
+              settled = true;
+              res.writeHead(502, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "连接 WebDAV 失败：" + err.message }));
+            });
           });
-          preq.on("timeout", () => { preq.destroy(); res.writeHead(504).end(JSON.stringify({ error: "WebDAV 连接超时" })); });
+          preq.on("timeout", () => {
+            cleanupWatchers();
+            if (settled) return;
+            if (!gotResponse && !forceFresh && !res.headersSent && !res.writableEnded) {
+              settled = true;
+              destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+              preq.destroy();
+              executePropfind(targetUrl, redirectCount, allowAuth, true).catch(err => {
+                if (!res.headersSent && !res.writableEnded) {
+                  res.writeHead(502, { "Content-Type": "application/json" });
+                  res.end(JSON.stringify({ error: err.message }));
+                }
+              });
+              return;
+            }
+            settled = true;
+            preq.destroy();
+            if (!res.headersSent && !res.writableEnded) {
+              res.writeHead(504, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "WebDAV 连接超时" }));
+            }
+          });
           preq.on("error", (e) => {
-            if (!res.headersSent) {
+            cleanupWatchers();
+            if (settled) return;
+            if (!gotResponse && !forceFresh && !res.headersSent && !res.writableEnded && isRetryableUpstreamError(e)) {
+              settled = true;
+              destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+              executePropfind(targetUrl, redirectCount, allowAuth, true).catch(err => {
+                if (!res.headersSent && !res.writableEnded) {
+                  res.writeHead(502, { "Content-Type": "application/json" });
+                  res.end(JSON.stringify({ error: err.message }));
+                }
+              });
+              return;
+            }
+            settled = true;
+            if (!res.headersSent && !res.writableEnded) {
               res.writeHead(502, { "Content-Type": "application/json" });
               res.end(JSON.stringify({ error: "连接 WebDAV 失败：" + e.message }));
             }
           });
+          req.once("aborted", onResClose);
+          res.once("close", onResClose);
           preq.write(propfindBody);
           preq.end();
         };
@@ -1222,7 +1534,7 @@ const requestHandler = async (req, res) => {
           return;
         }
 
-        const sendWebdavRequest = async (method, targetUrl, reqBody = null, extraHeaders = {}, redirectCount = 0) => {
+        const sendWebdavRequest = async (method, targetUrl, reqBody = null, extraHeaders = {}, redirectCount = 0, allowAuth = true, forceFresh = false, rateRetry = 0) => {
           if (redirectCount > 5) {
             throw Object.assign(new Error("WebDAV 重定向过多 (Too many redirects)"), { httpStatus: 502 });
           }
@@ -1230,12 +1542,13 @@ const requestHandler = async (req, res) => {
           const u = new URL(targetUrl);
           const resolved = await resolveSafeTarget(u);
           const lib = u.protocol === "https:" ? https : http;
+          const agent = selectUpstreamAgent(u, "webdav", forceFresh);
           const headers = {
             "Host": u.host,
             "User-Agent": "AetherVR-WebDAV-Client/1.0",
             ...extraHeaders,
           };
-          if (username || password) {
+          if (allowAuth && (username || password)) {
             headers["Authorization"] = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
           }
           if (reqBody != null) {
@@ -1250,30 +1563,76 @@ const requestHandler = async (req, res) => {
             port: u.port || (u.protocol === "https:" ? 443 : 80),
             path: `${u.pathname}${u.search}`,
             headers,
-            timeout: 15000,
+            agent,
+            timeout: 10000,
           };
           if (u.protocol === "https:" && !net.isIP(u.hostname)) options.servername = u.hostname;
 
           return await new Promise((resolve, reject) => {
+            let gotResponse = false;
+            let settled = false;
             const preq = lib.request(options, (pres) => {
+              gotResponse = true;
+              markUpstreamActivity(u, "webdav");
               if ([301, 302, 307, 308].includes(pres.statusCode) && pres.headers.location) {
+                settled = true;
                 pres.resume();
-                const nextUrl = new URL(pres.headers.location, u).href;
-                sendWebdavRequest(method, nextUrl, reqBody, extraHeaders, redirectCount + 1).then(resolve, reject);
+                const nextUrl = new URL(pres.headers.location, u);
+                sendWebdavRequest(method, nextUrl.href, reqBody, extraHeaders, redirectCount + 1, allowAuth && nextUrl.origin === u.origin, false, rateRetry).then(resolve, reject);
+                return;
+              }
+              if ((pres.statusCode === 429 || pres.statusCode === 503) && hasExplicitRetryAfter(pres.headers) && rateRetry < 2 && !res.writableEnded) {
+                settled = true;
+                pres.resume();
+                const delayMs = parseRetryAfterMs(pres.headers, rateRetry);
+                waitBackoff(delayMs, res, req).then((shouldContinue) => {
+                  if (!shouldContinue) {
+                    reject(Object.assign(new Error("请求已取消"), { httpStatus: 499 }));
+                    return;
+                  }
+                  sendWebdavRequest(method, targetUrl, reqBody, extraHeaders, redirectCount, allowAuth, false, rateRetry + 1).then(resolve, reject);
+                });
                 return;
               }
               let respData = "";
               pres.setEncoding("utf8");
-              pres.on("data", (chunk) => { respData += chunk; });
+              pres.on("data", (chunk) => {
+                markUpstreamActivity(u, "webdav");
+                respData += chunk;
+              });
               pres.on("end", () => {
+                if (settled) return;
+                settled = true;
                 resolve({ status: pres.statusCode, data: respData, finalUrl: u.href });
+              });
+              pres.on("error", (e) => {
+                if (settled) return;
+                settled = true;
+                reject(Object.assign(new Error("WebDAV 操作失败：" + e.message), { httpStatus: 502 }));
               });
             });
             preq.on("timeout", () => {
+              if (settled) return;
+              if (!gotResponse && !forceFresh) {
+                settled = true;
+                destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+                preq.destroy();
+                sendWebdavRequest(method, targetUrl, reqBody, extraHeaders, redirectCount, allowAuth, true).then(resolve, reject);
+                return;
+              }
+              settled = true;
               preq.destroy();
               reject(Object.assign(new Error("WebDAV 操作超时"), { httpStatus: 504 }));
             });
             preq.on("error", (e) => {
+              if (settled) return;
+              if (!gotResponse && !forceFresh && isRetryableUpstreamError(e)) {
+                settled = true;
+                destroyAgentFreeSockets(getManagedAgent(u, "webdav"));
+                sendWebdavRequest(method, targetUrl, reqBody, extraHeaders, redirectCount, allowAuth, true).then(resolve, reject);
+                return;
+              }
+              settled = true;
               reject(Object.assign(new Error("WebDAV 操作失败：" + e.message), { httpStatus: 502 }));
             });
             if (reqBody) preq.write(reqBody);
@@ -1454,7 +1813,9 @@ const requestHandler = async (req, res) => {
           "Content-Length": stat.size,
         });
         if (req.method === "HEAD") return res.end();
-        fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
+        const stream = fs.createReadStream(file);
+        res.once("close", () => { if (!stream.destroyed) stream.destroy(); });
+        stream.on("error", () => res.destroy()).pipe(res);
       });
       return;
     }
@@ -1602,12 +1963,14 @@ const requestHandler = async (req, res) => {
         if (req.method === "HEAD") return res.end();
         const stream = fs.createReadStream(target, { start, end });
         if (VIDEO_MIME[ext]) trackMediaStream(stream, res);
+        res.once("close", () => { if (!stream.destroyed) stream.destroy(); });
         stream.on("error", () => res.destroy()).pipe(res);
       } else {
         res.writeHead(200, { ...base, "Content-Length": stat.size });
         if (req.method === "HEAD") return res.end();
         const stream = fs.createReadStream(target);
         if (VIDEO_MIME[ext]) trackMediaStream(stream, res);
+        res.once("close", () => { if (!stream.destroyed) stream.destroy(); });
         stream.on("error", () => res.destroy()).pipe(res);
       }
       return;
@@ -1676,6 +2039,7 @@ function startServer({ host = "127.0.0.1", port = 7100, localFs = false, localTo
       PORT = actualPort;
       const close = () => {
         stopHlsSession();
+        destroyAllUpstreamAgents();
         try { server.close(); } catch { /* ignore */ }
         try { ipv6Server?.close(); } catch { /* ignore */ }
       };

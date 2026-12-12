@@ -574,21 +574,88 @@
         }
         .file-input-label:active { transform: translateY(0); box-shadow: none; }
 
-        /* Home Saved Servers Row */
+        /* Home Saved Servers Bento Grid */
         .home-servers-row {
-            display: flex; flex-wrap: wrap; gap: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
         }
-        .home-server-pill {
-            display: inline-flex; align-items: center; gap: 9px;
-            padding: 9px 14px; border-radius: 12px;
-            background: var(--card-bg); border: 1px solid var(--border);
-            color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 600;
-            cursor: pointer; transition: border-color .16s, background .16s, transform .14s;
+        .home-server-card {
+            display: flex; align-items: center; gap: 12px;
+            width: 100%; min-width: 0; text-align: left;
+            padding: 14px 16px;
+            border: 1px solid var(--border); border-radius: var(--radius-md);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+            color: var(--text); background: var(--card-bg);
+            font-family: inherit; cursor: pointer;
+            transition: border-color .18s, box-shadow .18s, transform .18s, background .18s;
         }
-        .home-server-pill:hover {
-            border-color: var(--accent); background: var(--card-hover); transform: translateY(-1px);
+        .home-server-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.48);
+            box-shadow: 0 10px 26px rgba(59, 130, 246, 0.16);
+            background: var(--card-hover);
         }
-        .home-server-pill .pw-chip { font-size: 10px; }
+        :root[data-theme="light"] .home-server-card:hover {
+            border-color: rgba(37, 99, 235, 0.36);
+            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.11);
+        }
+        .home-server-card.is-smb:hover {
+            border-color: rgba(16, 185, 129, 0.45);
+            box-shadow: 0 10px 24px rgba(16, 185, 129, 0.13);
+        }
+        .home-server-card:active { transform: translateY(0); box-shadow: none; }
+        .home-server-icon {
+            flex: 0 0 40px; height: 40px; display: grid; place-items: center;
+            border-radius: 11px; font-size: 15px;
+            color: var(--accent); background: rgba(59, 130, 246, 0.13);
+            transition: background .18s, color .18s;
+        }
+        .home-server-card:hover .home-server-icon {
+            background: linear-gradient(135deg, var(--yellow), var(--accent-2)); color: #fff;
+        }
+        .home-server-card.is-smb .home-server-icon {
+            color: var(--green); background: rgba(16, 185, 129, 0.13);
+        }
+        .home-server-card.is-smb:hover .home-server-icon {
+            background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+        }
+        .home-server-body {
+            flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;
+        }
+        .home-server-head {
+            display: flex; align-items: center; gap: 7px; min-width: 0;
+        }
+        .home-server-name {
+            font-size: 13.5px; font-weight: 650; color: var(--text);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+        }
+        .home-server-tag {
+            flex: none; font-size: 10px; font-weight: 700; line-height: 1.35;
+            letter-spacing: .02em; padding: 1px 6px; border-radius: 5px;
+            background: rgba(56, 189, 248, 0.14); color: var(--accent);
+        }
+        .home-server-card.is-smb .home-server-tag {
+            background: rgba(16, 185, 129, 0.14); color: var(--green);
+        }
+        :root[data-theme="light"] .home-server-tag {
+            background: rgba(37, 99, 235, 0.10); color: #1d4ed8;
+        }
+        :root[data-theme="light"] .home-server-card.is-smb .home-server-tag {
+            background: rgba(5, 150, 105, 0.11); color: #047857;
+        }
+        .home-server-sub {
+            font-size: 11px; font-weight: 400; color: var(--muted);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .home-server-arrow {
+            flex: none; font-size: 11px; color: var(--muted); opacity: .55;
+            transition: transform .18s, color .18s, opacity .18s;
+        }
+        .home-server-card:hover .home-server-arrow {
+            transform: translateX(2px); color: var(--accent); opacity: 1;
+        }
+        .home-server-card.is-smb:hover .home-server-arrow { color: var(--green); }
 
         /* ── Library Segmented Header & Settings Workspace ───────────── */
         .library-header {
@@ -949,6 +1016,30 @@
         }
         .playlist-panel { transition: opacity .35s ease; }
 
+        .vr-subtitle-overlay {
+            display: none;
+            position: absolute;
+            left: 50%;
+            bottom: 102px;
+            transform: translateX(-50%);
+            z-index: 18;
+            max-width: min(82%, 960px);
+            padding: 6px 14px;
+            border-radius: 10px;
+            background: rgba(8, 12, 20, 0.72);
+            color: #fff;
+            font-size: clamp(16px, 2.2vw, 24px);
+            font-weight: 500;
+            line-height: 1.45;
+            text-align: center;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+            white-space: pre-wrap;
+            pointer-events: none;
+            transition: bottom .25s ease;
+        }
+        .vr-subtitle-overlay.active { display: block; }
+        body.immersive-idle .vr-subtitle-overlay { bottom: 36px; }
+
         .controls-progress-row {
             display: flex; align-items: center; gap: 16px; width: 100%;
             box-sizing: border-box; padding: 2px;
@@ -1218,11 +1309,16 @@
         }
         .app-error-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
         .app-error-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
             padding: 9px 16px; border: 1px solid var(--border-hi); border-radius: 9px;
             color: var(--text); background: var(--surface-2); font: inherit; font-size: 13px;
-            font-weight: 600; cursor: pointer;
+            font-weight: 600; line-height: 1.25; cursor: pointer;
+            transition: border-color .15s, background .15s, color .15s, filter .15s;
         }
+        .app-error-btn i { font-size: 12.5px; line-height: 1; margin: 0; flex: none; }
+        .app-error-btn:hover { border-color: var(--yellow); color: var(--accent); }
         .app-error-btn.primary { color: #fff; background: var(--yellow); border-color: var(--yellow); }
+        .app-error-btn.primary:hover { color: #fff; filter: brightness(1.08); }
 
         .diagnostics-panel {
             display: none; position: absolute; right: 16px; bottom: 110px; z-index: 38;
@@ -1286,6 +1382,33 @@
             --panel-hover: rgba(59, 108, 255, 0.07);
             color: var(--panel-text);
         }
+        :root[data-theme="light"] .playlist-panel.docked-workspace .panel-top-tab.active,
+        :root[data-theme="light"] .playlist-panel.docked-workspace .pl-tab.active,
+        :root[data-theme="light"] .playlist-panel.docked-workspace .az-side-btn.active {
+            background: var(--yellow); color: #fff;
+        }
+        :root[data-theme="light"] .playlist-panel.docked-workspace .playlist-item.st-remote .pl-badge {
+            background: rgba(59, 108, 255, 0.14); color: #1d4ed8;
+        }
+        :root[data-theme="light"] .playlist-panel.docked-workspace .playlist-item.st-ready .pl-badge {
+            background: rgba(16, 185, 129, 0.15); color: #047857;
+        }
+        :root[data-theme="light"] .playlist-panel.docked-workspace .playlist-item.st-unresolved .pl-badge {
+            background: rgba(245, 158, 11, 0.16); color: #b45309;
+        }
+        :root[data-theme="light"] .playlist-panel.docked-workspace .playlist-item.st-missing .pl-badge,
+        :root[data-theme="light"] .playlist-panel.docked-workspace .playlist-item.st-denied .pl-badge {
+            background: rgba(239, 68, 68, 0.14); color: #b91c1c;
+        }
+        :root[data-theme="light"] .cb-source-chip { background: rgba(59, 108, 255, 0.14); color: #1d4ed8; }
+        :root[data-theme="light"] .cb-source-chip.is-smb { background: rgba(16, 185, 129, 0.15); color: #047857; }
+        :root[data-theme="light"] .theme-choice-btn.active {
+            border-color: var(--accent); background: rgba(37, 99, 235, 0.10); color: var(--accent);
+        }
+        :root[data-theme="light"] .webdav-recent-item.is-editing {
+            border-color: var(--accent); background: rgba(37, 99, 235, 0.08);
+            box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.22) inset;
+        }
         .playlist-panel.active { display: flex; }
         .playlist-panel.picking {
             z-index: 70;
@@ -1341,9 +1464,10 @@
         .playlist-item.playing .pl-badge { background: rgba(47, 107, 255, 0.72); color: #fff; }
         .playlist-tools { display: flex; gap: 6px; padding: 8px 12px 4px; flex-wrap: wrap; }
         .pl-tool-btn {
-            flex: 1; background: var(--panel-surface); border: 1px solid var(--panel-border);
+            flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            background: var(--panel-surface); border: 1px solid var(--panel-border);
             color: var(--panel-text); font-size: 11.5px; font-weight: 500; font-family: inherit;
-            padding: 6px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+            line-height: 1.25; padding: 6px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap;
         }
         .pl-tool-btn:hover { background: var(--panel-hover); border-color: var(--accent); }
         .pl-tool-btn:disabled { opacity: .4; cursor: default; }
@@ -1463,9 +1587,13 @@
         .cb-empty {
             padding: 40px 16px; text-align: center; color: var(--panel-muted); font-size: 13px;
             min-height: 180px; box-sizing: border-box;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
         }
-        .cb-empty i { font-size: 32px; opacity: 0.35; margin-bottom: 10px; display: block; }
+        .cb-empty > i { font-size: 30px; opacity: 0.38; margin-bottom: 2px; display: block; }
+        .cb-empty.is-error { color: var(--red); }
+        .cb-empty.is-error > i { opacity: 0.92; color: var(--red); }
+        .cb-empty .pl-modal-btn { margin-top: 4px; color: var(--text); }
+        .cb-empty .pl-modal-btn.primary { color: #fff; }
 
         .panel-lists { display: flex; flex: 1; min-height: 0; }
         .panel-lists > .playlist-items, .panel-lists > .cb-items { flex: 1; min-width: 0; }
@@ -1598,10 +1726,14 @@
         .pl-modal .pl-modal-desc { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.6; text-align: left; }
         .pl-modal-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
         .pl-modal-btn {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 9px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 8px 15px; font-size: 13px; font-weight: 600; line-height: 1.25;
+            border-radius: 9px; cursor: pointer; white-space: nowrap;
             border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text);
-            font-family: inherit; transition: border-color .15s, background .15s, color .15s;
+            font-family: inherit; transition: border-color .15s, background .15s, color .15s, opacity .15s;
+        }
+        .pl-modal-btn i {
+            font-size: 12.5px; line-height: 1; opacity: 1; margin: 0; display: inline-block; flex: none;
         }
         .pl-modal-btn:hover { border-color: var(--yellow); color: var(--accent); }
         .pl-modal-btn.primary {
@@ -1614,6 +1746,14 @@
         .pl-modal-btn.danger:hover { background: #bc3737; color: #fff; }
         .pl-modal-btn.danger-ghost { color: var(--red); border-color: rgba(239, 68, 68, 0.38); background: transparent; }
         .pl-modal-btn.danger-ghost:hover { border-color: var(--red); background: rgba(239, 68, 68, 0.12); color: var(--red); }
+        .pl-modal-btn:disabled,
+        .app-error-btn:disabled,
+        .pw-inline-btn:disabled,
+        .pw-sort-btn:disabled,
+        .pw-back-btn:disabled,
+        .conn-manage-add:disabled {
+            opacity: 0.45; cursor: not-allowed; pointer-events: none; box-shadow: none; filter: none;
+        }
         .pl-modal textarea,
         .pl-modal input[type="text"],
         .pl-modal input[type="password"],
@@ -1836,13 +1976,15 @@
             padding: 8px 12px; border-radius: 10px; font-size: 12px;
             background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border);
         }
-        .poster-scan-status i { color: var(--accent); }
+        .poster-scan-status > i { color: var(--accent); }
         .poster-scan-status .pw-inline-btn {
-            flex: none; border: 1px solid var(--border-hi); background: var(--surface);
-            color: var(--muted); font-size: 11px; font-family: inherit;
-            padding: 3px 10px; border-radius: 7px; cursor: pointer;
+            flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            border: 1px solid var(--border-hi); background: var(--surface);
+            color: var(--muted); font-size: 11px; font-weight: 600; font-family: inherit;
+            padding: 4px 10px; border-radius: 7px; cursor: pointer;
+            transition: border-color .15s, color .15s, background .15s;
         }
-        .poster-scan-status .pw-inline-btn:hover { color: var(--red); border-color: var(--red); }
+        .poster-scan-status .pw-inline-btn:hover { color: var(--red); border-color: var(--red); background: rgba(239, 68, 68, 0.10); }
 
         .pw-toolbar { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; }
         .pw-search {
@@ -1855,9 +1997,10 @@
         .pw-search i { color: var(--muted); font-size: 12px; }
         .pw-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 12.5px; font-family: inherit; color: var(--text); }
         .pw-sort-btn {
-            flex: none; border: 1px solid var(--border-hi); background: var(--surface-2);
+            flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            min-height: 32px; border: 1px solid var(--border-hi); background: var(--surface-2);
             color: var(--text); font-size: 12px; font-weight: 600; font-family: inherit;
-            padding: 7px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+            padding: 6px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap;
             transition: border-color .15s, color .15s;
         }
         .pw-sort-btn:hover { border-color: var(--yellow); color: var(--accent); }
@@ -2046,6 +2189,13 @@
             flex-wrap: wrap; align-items: center; cursor: default;
             border-bottom: 1px solid var(--border); border-radius: 8px;
         }
+        #bookmarkManagerList .history-item-main { flex: 1 1 100%; }
+        .bookmark-chips-row { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; margin-top: 2px; }
+        .bookmark-chip-pair { display: inline-flex; align-items: center; gap: 5px; }
+        .bookmark-chip-pair .pl-modal-btn { padding: 5px 11px; font-size: 12px; }
+        #subtitleTrackList, #audioTrackList { display: flex; flex-direction: column; gap: 6px; }
+        #subtitleTrackList .pl-modal-btn, #audioTrackList .pl-modal-btn { width: 100%; justify-content: flex-start; text-align: left; }
+        #addSubtitleBtn { margin-top: 8px; width: 100%; }
         #bookmarkManagerList .history-item:last-child { border-bottom: none; }
         .history-item-thumb {
             flex: 0 0 42px; height: 42px; border-radius: 10px;
@@ -2072,13 +2222,13 @@
         .history-item:hover .history-item-del { opacity: 1; }
         .history-item-del:hover { background: rgba(239, 68, 68, 0.14); color: var(--red); }
         .history-empty { padding: 40px 12px 32px; text-align: center; color: var(--muted); }
-        .history-empty i { font-size: 30px; opacity: .45; margin-bottom: 12px; display: block; }
+        .history-empty > i { font-size: 30px; opacity: .45; margin-bottom: 12px; display: block; }
         .history-empty p { font-size: 13px; line-height: 1.7; margin: 0; }
         .history-empty small { color: var(--muted); opacity: .75; font-size: 11.5px; }
 
         /* ── Responsive Breakpoints ──────────────────────────────────── */
         @media (max-width: 1100px) {
-            .hero-file-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .hero-file-row, .home-servers-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .home-continue-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .settings-grid { grid-template-columns: 1fr; }
         }
@@ -2143,7 +2293,7 @@
             .pw-page .poster-wall { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
         }
         @media (max-width: 640px) {
-            .hero-file-row { grid-template-columns: 1fr; }
+            .hero-file-row, .home-servers-row { grid-template-columns: 1fr; }
             .app-error-mask { align-items: flex-end; padding: 12px; }
             .app-error-dialog { padding: 20px; border-radius: 16px; }
             .app-error-actions { flex-direction: column-reverse; }
@@ -2390,6 +2540,8 @@
                     <label><input type="radio" name="sbsMode" value="left"><span>仅左眼</span></label>
                     <label><input type="radio" name="sbsMode" value="right"><span>仅右眼</span></label>
                     <label><input type="radio" name="sbsMode" value="split"><span>左右分屏</span></label>
+                    <label><input type="radio" name="sbsMode" value="top"><span>上下·上眼</span></label>
+                    <label><input type="radio" name="sbsMode" value="bottom"><span>上下·下眼</span></label>
                 </div>
                 <p class="sbs-title">VR 球面投影</p>
                 <div class="sbs-row">
@@ -2413,6 +2565,8 @@
                         <i class="fa-solid fa-camera"></i>
                     </button>
                 </div>
+
+                <div class="vr-subtitle-overlay" id="vrSubtitleOverlay" aria-live="polite"></div>
 
                 <div class="controls">
                     <div class="controls-progress-row">
@@ -2484,7 +2638,7 @@
                     <div class="diagnostics-body" id="diagnosticsBody"></div>
                 </section>
                 <video id="videoPlayer" playsinline webkit-playsinline></video>
-                <input type="file" id="subtitleFileInput" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden>
+                <input type="file" id="subtitleFileInput" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden>
                 <canvas id="vrCanvas"></canvas>
                 <button class="big-play-btn" id="bigPlayBtn" title="播放"><i class="fa-solid fa-play"></i></button>
                 <div class="seek-loading" id="seekLoading"><div class="seek-loading-spinner"></div><span id="seekLoadingText">转码加载中…</span></div>
@@ -2935,10 +3089,12 @@
         let previousMousePosition = { x: 0, y: 0 };
         let rotation = { x: 0, y: 0 };
         let isSbsVideo = false;
-        let sbsOverride = 'auto'; // 'auto' | 'mono' | 'left' | 'right' | 'split'
+        let isTbVideo = false;
+        let sbsOverride = 'auto'; // 'auto' | 'mono' | 'left' | 'right' | 'split' | 'top' | 'bottom'
         let sbsMode = 'left'; // 'left', 'right', or 'split'
         let defaultVrProjection = 'vr360';
         try { defaultVrProjection = localStorage.getItem('aethervr-default-projection') || 'vr360'; } catch {}
+        let activeVrProjection = defaultVrProjection;
         let pendingVrMode = false;
         let mediaLoadGeneration = 0;
         let mediaReadyGeneration = 0;
@@ -3031,17 +3187,53 @@
         });
 
         // 进入 VR 的待触发标记消费。
-        // 自动识别：VR 视频（文件名带 VR 标记，或宽高比 ≈2:1 的等距柱状/SBS）
+        // 自动识别：VR 视频（文件名带 VR/全景标记，或宽高比 ≈2:1 / 1:1 上下全景）
         // 进入 VR 模式；普通横版视频（16:9 等）进入普通模式。
+        function detectStereoFormat(video, title = '') {
+            const name = String(title || '');
+            if (/(?:^|[\s._\-[(\u3010])(?:tb|ou|top[-_]?bottom|over[-_]?under|3d[-_]?tb|3d[-_]?ou)(?:$|[\s._\-)\]\u3011])/i.test(name)) {
+                return 'tb';
+            }
+            if (/(?:^|[\s._\-[(\u3010])(?:sbs|lr|half[-_]?sbs|full[-_]?sbs|3d[-_]?sbs)(?:$|[\s._\-)\]\u3011])/i.test(name)) {
+                return 'sbs';
+            }
+            const w = (video && video.videoWidth) || 0;
+            const h = (video && video.videoHeight) || 0;
+            if (!w || !h) return null;
+            const ratio = w / h;
+            if (ratio > 2.5) return 'sbs';
+            if (ratio >= 0.9 && ratio <= 1.15 && h >= 1440 && /(?:vr|360|pano|dsvr|savr|crvr|wavr|180)/i.test(name)) {
+                return 'tb';
+            }
+            return null;
+        }
+        function applyAutoVrProjection(title = '', isTb = false) {
+            const name = String(title || '');
+            let nextProj = defaultVrProjection === 'vr180' ? 'vr180' : 'vr360';
+            if (isTb || /(?:360°|360vr|vr360|(?:^|\D)360(?:\D|$))/i.test(name)) {
+                nextProj = 'vr360';
+            } else if (/(?:180°|180vr|vr180|fisheye180|fisheye190)/i.test(name)) {
+                nextProj = 'vr180';
+            }
+            activeVrProjection = nextProj;
+            if (typeof sphere !== 'undefined' && sphere && typeof createVRProjectionGeometry === 'function') {
+                sphere.geometry.dispose();
+                sphere.geometry = createVRProjectionGeometry(activeVrProjection);
+            }
+            syncProjectionControls();
+            return activeVrProjection;
+        }
         function detectAutoVr() {
             const name = String(fileName.textContent || '');
-            // 文件名带 VR 标记（[DSVR-xxx]、【VR】、8KVR 等）→ VR
-            if (/VR/i.test(name)) return true;
-            // 宽高比 ≈ 2:1（360° 等距柱状 / 180° SBS 双方眼排布）→ VR
+            // 文件名带 VR/全景标记（[DSVR-xxx]、【VR】、360°、180°、8KVR 等）→ VR
+            if (/VR|360°|180°|VR360|VR180|360VR|180VR|FISHEYE/i.test(name)) return true;
+            if (typeof isTbVideo !== 'undefined' && isTbVideo) return true;
+            if (isSbsVideo) return true;
+            // 宽高比 ≈ 2:1（360° 等距柱状 / 180° SBS）或 > 2.5（宽幅双目）→ VR
             const w = videoPlayer.videoWidth, h = videoPlayer.videoHeight;
             if (w && h) {
                 const ratio = w / h;
-                if (ratio >= 1.9 && ratio <= 2.3) return true;
+                if ((ratio >= 1.9 && ratio <= 2.3) || ratio > 2.5) return true;
             }
             return false;
         }
@@ -3068,8 +3260,12 @@
                     return;
                 }
                 mediaReadyGeneration = generation;
-                isSbsVideo = await detectSBSVideo(videoPlayer);
+                const stereoLayout = detectStereoFormat(videoPlayer, fileName.textContent || '');
+                isSbsVideo = stereoLayout === 'sbs' || await detectSBSVideo(videoPlayer);
                 if (generation !== mediaLoadGeneration) return;
+                isTbVideo = stereoLayout === 'tb';
+                applyAutoVrProjection(fileName.textContent || '', isTbVideo);
+                if (typeof applySavedPlaybackRate === 'function') applySavedPlaybackRate();
                 if (typeof syncVrFormatUI === 'function') syncVrFormatUI();
                 consumePendingVr();
                 // 起播位置：dpl position 字段 / 收藏记录的位置，元数据就绪后一次性跳转
@@ -3651,6 +3847,9 @@
             } else {
                 showLoadSpin('加载中…'); // 远程条目先做编码预探测，期间盖住画面
                 loadVideoURL(item.url);
+                if (typeof autoLoadSidecarSubtitle === 'function') {
+                    autoLoadSidecarSubtitle(item);
+                }
             }
             // 起播位置：最近的观看记录优先（posStore），其次条目自带 position（dpl/收藏夹）
             const posKey = item.file ? posKeyFromFile(item.file) : posKeyFromUrl(item.url);
@@ -5156,7 +5355,8 @@
                     renderer.setPixelRatio(window.devicePixelRatio);
 
                     // Create sphere geometry
-                    const geometry = createVRProjectionGeometry(defaultVrProjection);
+                    const initProj = (typeof activeVrProjection !== 'undefined' && activeVrProjection) ? activeVrProjection : defaultVrProjection;
+                    const geometry = createVRProjectionGeometry(initProj);
 
                     // Create video texture
                     videoTexture = new THREE.VideoTexture(videoPlayer);
@@ -5191,10 +5391,52 @@
 
         function createVRProjectionGeometry(projection) {
             // 360° 完整球体保持 phiStart=0（与 AetherPlayerCore 及历代桌面端一致：-Z 正前方对应 u=0.75）；
-            // 180° 前方半球使用 phiStart=pi（使画面中心 u=0.50 对齐 -Z 视线），并统一内置翻转法线朝向球心。
-            const phiStart = projection === 'vr180' ? Math.PI : 0;
-            const geometry = new THREE.SphereGeometry(500, 60, 40, phiStart,
-                projection === 'vr180' ? Math.PI : Math.PI * 2);
+            // 180° 模式将前半球（phiStart=π，中心 u=0.50 对齐 -Z）与后半球（phiStart=0，中心 u=0.50 对齐 +Z）
+            // 合并为完整 360° 内翻球体，后半球直接复刻前景画面，消除转身黑屏割裂感。
+            if (projection === 'vr180') {
+                const front = new THREE.SphereGeometry(500, 60, 40, Math.PI, Math.PI);
+                front.scale(-1, 1, 1);
+                const back = new THREE.SphereGeometry(500, 60, 40, 0, Math.PI);
+                back.scale(-1, 1, 1);
+
+                const p1 = front.attributes.position.array;
+                const p2 = back.attributes.position.array;
+                const n1 = front.attributes.normal.array;
+                const n2 = back.attributes.normal.array;
+                const u1 = front.attributes.uv.array;
+                const u2 = back.attributes.uv.array;
+                const i1 = front.index.array;
+                const i2 = back.index.array;
+                const vCount1 = p1.length / 3;
+                const totalVertices = vCount1 + p2.length / 3;
+
+                const pos = new Float32Array(p1.length + p2.length);
+                pos.set(p1, 0);
+                pos.set(p2, p1.length);
+                const norm = new Float32Array(n1.length + n2.length);
+                norm.set(n1, 0);
+                norm.set(n2, n1.length);
+                const uv = new Float32Array(u1.length + u2.length);
+                uv.set(u1, 0);
+                uv.set(u2, u1.length);
+                const IndexArray = totalVertices <= 65535 ? Uint16Array : Uint32Array;
+                const idx = new IndexArray(i1.length + i2.length);
+                idx.set(i1, 0);
+                for (let k = 0; k < i2.length; k++) {
+                    idx[i1.length + k] = i2[k] + vCount1;
+                }
+
+                const merged = new THREE.BufferGeometry();
+                merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+                merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+                merged.setIndex(new THREE.BufferAttribute(idx, 1));
+                merged.computeBoundingSphere();
+                front.dispose();
+                back.dispose();
+                return merged;
+            }
+            const geometry = new THREE.SphereGeometry(500, 60, 40, 0, Math.PI * 2);
             geometry.scale(-1, 1, 1);
             return geometry;
         }
@@ -5212,13 +5454,17 @@
                 syncVrFormatUI();
                 return;
             }
+            const curProj = (typeof activeVrProjection !== 'undefined' && activeVrProjection) ? activeVrProjection : defaultVrProjection;
             document.querySelectorAll('input[name="vrProjection"]').forEach((radio) => {
-                radio.checked = radio.value === defaultVrProjection;
+                radio.checked = radio.value === curProj;
             });
         }
         function effectiveSbsMode() {
             if (sbsOverride === 'mono') return null;
-            if (sbsOverride === 'left' || sbsOverride === 'right' || sbsOverride === 'split') return sbsOverride;
+            if (sbsOverride === 'left' || sbsOverride === 'right' || sbsOverride === 'split' || sbsOverride === 'top' || sbsOverride === 'bottom') {
+                return sbsOverride;
+            }
+            if (typeof isTbVideo !== 'undefined' && isTbVideo) return 'top';
             return isSbsVideo ? sbsMode : null;
         }
         function syncVrFormatUI() {
@@ -5227,15 +5473,18 @@
                 : (eff === 'left' ? 'SBS·左眼'
                     : eff === 'right' ? 'SBS·右眼'
                         : eff === 'split' ? 'SBS·分屏'
-                            : (isSbsVideo ? 'SBS·自动' : '单目'));
-            const projText = defaultVrProjection === 'vr180' ? '180°' : '360°';
+                            : eff === 'top' ? '上下·上眼'
+                                : eff === 'bottom' ? '上下·下眼'
+                                    : (isSbsVideo ? 'SBS·自动' : ((typeof isTbVideo !== 'undefined' && isTbVideo) ? '上下·自动' : '单目')));
+            const curProj = (typeof activeVrProjection !== 'undefined' && activeVrProjection) ? activeVrProjection : defaultVrProjection;
+            const projText = curProj === 'vr180' ? '180°' : '360°';
             if (vrFormatLabel) vrFormatLabel.textContent = isVrMode ? `${projText} · ${modeText}` : '平面模式';
             if (vrFormatBtn) vrFormatBtn.classList.toggle('active', !!(sbsOptions && sbsOptions.classList.contains('active')));
             document.querySelectorAll('input[name="sbsMode"]').forEach((radio) => {
                 radio.checked = radio.value === sbsOverride;
             });
             document.querySelectorAll('input[name="vrProjection"]').forEach((radio) => {
-                radio.checked = radio.value === defaultVrProjection;
+                radio.checked = radio.value === curProj;
             });
             document.querySelectorAll('[data-proj-choice]').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.projChoice === defaultVrProjection);
@@ -5243,11 +5492,12 @@
         }
         function setVRProjection(projection) {
             defaultVrProjection = projection === 'vr180' ? 'vr180' : 'vr360';
+            activeVrProjection = defaultVrProjection;
             try { localStorage.setItem('aethervr-default-projection', defaultVrProjection); } catch {}
             syncProjectionControls();
             if (sphere) {
                 sphere.geometry.dispose();
-                sphere.geometry = createVRProjectionGeometry(defaultVrProjection);
+                sphere.geometry = createVRProjectionGeometry(activeVrProjection);
             }
         }
 
@@ -5281,12 +5531,16 @@
             if (mode === 'split') {
                 canvas.width = video.videoWidth;
                 canvas.height = video.videoHeight;
+            } else if (mode === 'top' || mode === 'bottom') {
+                canvas.width = video.videoWidth;
+                canvas.height = Math.max(1, Math.floor(video.videoHeight / 2));
             } else {
                 canvas.width = video.videoWidth / 2;
                 canvas.height = video.videoHeight;
             }
 
             const halfWidth = video.videoWidth / 2;
+            const halfHeight = video.videoHeight / 2;
             let animationFrameId = null;
             let disposed = false;
 
@@ -5296,6 +5550,10 @@
                         ctx.drawImage(video, 0, 0, halfWidth, video.videoHeight, 0, 0, canvas.width, canvas.height);
                     } else if (mode === 'right') {
                         ctx.drawImage(video, halfWidth, 0, halfWidth, video.videoHeight, 0, 0, canvas.width, canvas.height);
+                    } else if (mode === 'top') {
+                        ctx.drawImage(video, 0, 0, video.videoWidth, halfHeight, 0, 0, canvas.width, canvas.height);
+                    } else if (mode === 'bottom') {
+                        ctx.drawImage(video, 0, halfHeight, video.videoWidth, halfHeight, 0, 0, canvas.width, canvas.height);
                     } else if (mode === 'split') {
                         // Draw left eye on left, right eye on right (stretched to full width)
                         ctx.drawImage(video, 0, 0, halfWidth, video.videoHeight, 0, 0, halfWidth, canvas.height);
@@ -5355,16 +5613,36 @@
             };
         }
 
-        // 统一换球面纹理：mode 为 null 用普通 videoTexture，否则创建 SBS 纹理。
-        // 创建新 SBS 纹理前会先 dispose 上一套（监听器 + RAF + CanvasTexture）。
+        // 统一换球面纹理：单目/单眼左右/单眼上下 直接修改 GPU VideoTexture 的 repeat/offset（零拷贝、8K 无额外 drawImage 开销）；
+        // 仅双目左右分屏需要 canvas 拼接时才建立 CanvasTexture。
         function applySphereTexture(mode) {
             if (sbsTextureCleanup) { sbsTextureCleanup(); sbsTextureCleanup = null; }
-            if (mode) {
+            if (mode === 'split') {
                 const h = createSBSTexture(videoPlayer, mode);
                 sbsTextureCleanup = h.dispose;
                 sphere.material.map = h.texture;
             } else {
                 if (sphere.material.map && sphere.material.map !== videoTexture) sphere.material.map.dispose();
+                if (videoTexture && videoTexture.repeat && videoTexture.offset) {
+                    if (mode === 'left') {
+                        videoTexture.repeat.set(0.5, 1);
+                        videoTexture.offset.set(0, 0);
+                    } else if (mode === 'right') {
+                        videoTexture.repeat.set(0.5, 1);
+                        videoTexture.offset.set(0.5, 0);
+                    } else if (mode === 'top') {
+                        // WebGL flipY=true 下 v=[0.5,1] 对应画面上半区
+                        videoTexture.repeat.set(1, 0.5);
+                        videoTexture.offset.set(0, 0.5);
+                    } else if (mode === 'bottom') {
+                        videoTexture.repeat.set(1, 0.5);
+                        videoTexture.offset.set(0, 0);
+                    } else {
+                        videoTexture.repeat.set(1, 1);
+                        videoTexture.offset.set(0, 0);
+                    }
+                    videoTexture.needsUpdate = true;
+                }
                 sphere.material.map = videoTexture;
             }
             sphere.material.needsUpdate = true;
@@ -5424,6 +5702,7 @@
                 syncVrFormatUI();
 
                 startVrLoop();
+                if (typeof syncVrSubtitleOverlay === 'function') syncVrSubtitleOverlay();
             });
 
             if (vrInfoHideTimer) {
@@ -5471,6 +5750,7 @@
             vrViewBtn.classList.remove('active');
             if (sbsOptions) sbsOptions.classList.remove('active');
             syncVrFormatUI();
+            if (typeof syncVrSubtitleOverlay === 'function') syncVrSubtitleOverlay();
         }
 
         // Mouse controls for VR view
@@ -5651,7 +5931,11 @@
             transcodeDisplayName = null;
             bigPlayBtn.classList.remove('active');
             isSbsVideo = false;
+            isTbVideo = false;
+            lastValidPlaybackTime = 0;
+            autoNetRetryGen = -1;
             sbsOverride = 'auto';
+            if (typeof clearExternalSubtitleTracks === 'function') clearExternalSubtitleTracks();
             if (typeof resetVRViewOrientation === 'function') resetVRViewOrientation();
             if (typeof syncVrFormatUI === 'function') syncVrFormatUI();
 
@@ -5800,9 +6084,14 @@
             appErrorRetry.addEventListener('click', () => {
                 const url = appErrorRetry.dataset.url || '';
                 if (!url) return;
+                const resumeAt = typeof lastValidPlaybackTime === 'number' && lastValidPlaybackTime > 2 ? lastValidPlaybackTime : 0;
                 closeErrorDialog();
                 hideError();
-                loadVideoURL(url);
+                loadVideoURL(url).then(() => {
+                    if (resumeAt > 0 && pendingSeekPosition == null) {
+                        pendingSeekPosition = resumeAt;
+                    }
+                });
             });
         }
         appErrorCopy.addEventListener('click', async () => {
@@ -5855,6 +6144,24 @@
             } else if (err && err.code === 3) {
                 hint = '视频文件似乎已损坏或不完整。';
             } else if (err && err.code === 2) {
+                // 远端 Seek / 上游长连接断开引起的瞬态网络错误：自动重新装载并恢复到最后有效进度一次
+                if (!transcodeSrcUrl
+                    && mediaReadyGeneration === mediaLoadGeneration
+                    && autoNetRetryGen !== mediaLoadGeneration
+                    && videoPlayer.currentSrc
+                    && !videoPlayer.currentSrc.startsWith('blob:')) {
+                    const resumeAt = typeof lastValidPlaybackTime === 'number' && lastValidPlaybackTime > 0 ? lastValidPlaybackTime : 0;
+                    const src = videoPlayer.currentSrc;
+                    const gen = ++mediaLoadGeneration;
+                    autoNetRetryGen = gen;
+                    armMediaReadyTriggers(gen);
+                    if (resumeAt > 0) pendingSeekPosition = resumeAt;
+                    pendingVrMode = false;
+                    videoPlayer.src = src;
+                    videoPlayer.load();
+                    showBufferingWithSpeed('网络波动，正在自动恢复播放…');
+                    return;
+                }
                 hint = '读取视频时发生网络错误（链接可能已失效或被拒绝访问）。';
             }
             // iOS 本地文件读取失败：多半是 SMB 占位文件没下载完
@@ -6049,6 +6356,9 @@
         let activeProbeController = null;
         let lastMediaProbe = null;
         let iosReadWatchdog = null;
+        let lastValidPlaybackTime = 0;
+        let autoNetRetryGen = -1;
+        let pendingTranscodeSeek = null;
         /// 当前 WebDAV 连接凭据（供编码探测/转码使用）
         let activeUpstreamAuth = null;
         let activeUpstreamAuthHost = '';   // 凭据绑定的 origin，防止跨站复用
@@ -6118,7 +6428,12 @@
             // 在首个 await 之前重置，调用方（playResolved/playTarget）会在同步返回后设置新的起播位置
             pendingSeekPosition = null;
             activeLocalFile = null;
+            lastValidPlaybackTime = 0;
+            autoNetRetryGen = -1;
             const rawUrl = (url || '').trim();
+            if (!isTranscodePlaylistUrl(rawUrl) && typeof clearExternalSubtitleTracks === 'function') {
+                clearExternalSubtitleTracks();
+            }
             // 播放进度记忆：转码 HLS 会话地址属于同一片子的延续，不换 key
             if (!isTranscodePlaylistUrl(rawUrl)) {
                 posCurrentKey = posKeyFromUrl(rawUrl);
@@ -6210,6 +6525,7 @@
             transcodeDisplayName = null;
             bigPlayBtn.classList.remove('active');
             isSbsVideo = false;
+            isTbVideo = false;
             sbsOverride = 'auto';
             if (!isTranscodePlaylistUrl(playable) && typeof resetVRViewOrientation === 'function') {
                 resetVRViewOrientation();
@@ -6660,6 +6976,10 @@
             // A-B 循环是当前影片的状态，停止/换片必须清掉，避免串到下一部
             loopPointA = null;
             loopPointB = null;
+            lastValidPlaybackTime = 0;
+            isTbVideo = false;
+            if (typeof clearExternalSubtitleTracks === 'function') clearExternalSubtitleTracks();
+            if (typeof syncVrSubtitleOverlay === 'function') syncVrSubtitleOverlay();
             if (typeof resetVRViewOrientation === 'function') resetVRViewOrientation();
             try { updateLoopAbUI(); } catch { /* 初始化早期 */ }
             document.body.classList.remove('has-video');
@@ -6872,6 +7192,8 @@
             if (scrubbing || transcodeRestarting) return;
             const dur = effectiveDuration();
             const cur = effectiveCurrentTime();
+            if (cur > 0) lastValidPlaybackTime = cur;
+            if (typeof syncVrSubtitleOverlay === 'function') syncVrSubtitleOverlay();
             if (dur) {
                 const pct = (cur / dur) * 100;
                 progressFill.style.width = pct + '%';
@@ -6941,13 +7263,22 @@
 
         // 从指定时间点重启转码：旧会话被服务端替换，新流就绪后自动进入 VR 播放
         async function restartTranscodeAt(t, isRetry) {
-            if (!transcodeSrcUrl || transcodeRestarting) return;
+            if (!transcodeSrcUrl) return;
+            if (transcodeRestarting) {
+                pendingTranscodeSeek = t;
+                showLoadSpin('正在跳转到 ' + formatTime(t) + '，转码加载中…');
+                return;
+            }
             transcodeRestarting = true;
             ignoreMediaError = true;
             showLoadSpin('正在跳转到 ' + formatTime(t) + '，转码加载中…');
             const doFetch = () => {
                 const transcodeAuth = findMatchingWebdavAuth(transcodeSrcUrl);
-                const payload = { url: transcodeSrcUrl, start: t };
+                const payload = {
+                    url: transcodeSrcUrl,
+                    start: t,
+                    audioStream: typeof selectedAudioStream === 'number' ? selectedAudioStream : 0,
+                };
                 if (transcodeAuth && (transcodeAuth.username || transcodeAuth.password)) {
                     payload.username = transcodeAuth.username || '';
                     payload.password = transcodeAuth.password || '';
@@ -6990,20 +7321,61 @@
             } finally {
                 transcodeRestarting = false;
                 ignoreMediaError = false;
+                if (pendingTranscodeSeek !== null) {
+                    const nextTarget = pendingTranscodeSeek;
+                    pendingTranscodeSeek = null;
+                    restartTranscodeAt(nextTarget);
+                }
             }
         }
 
-        // 拖动过程中只更新视觉预览，不真正 seek（避免每个 touchmove 都触发解码器重置）
+        // 拖动过程中只更新视觉预览，不真正 seek（避免每个 move 都触发解码器重置）
         function previewSeek(clientX) {
             const pos = posFromClientX(clientX);
             progressFill.style.width = (pos * 100) + '%';
+            progressBar.style.setProperty('--seek-pct', (pos * 100) + '%');
             const dur = effectiveDuration();
             if (dur) {
                 currentTimeDisplay.textContent = formatTime(pos * dur);
             }
         }
 
-        progressBar.addEventListener('click', (e) => seekFromClientX(e.clientX));
+        let mouseScrubbing = false;
+        let mouseDragMoved = false;
+        let mouseDragStartX = 0;
+        let suppressProgressClickUntil = 0;
+
+        progressBar.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            mouseScrubbing = true;
+            mouseDragMoved = false;
+            mouseDragStartX = e.clientX;
+            scrubbing = true;
+            previewSeek(e.clientX);
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (!mouseScrubbing) return;
+            if (Math.abs(e.clientX - mouseDragStartX) > 3) mouseDragMoved = true;
+            previewSeek(e.clientX);
+        });
+        window.addEventListener('mouseup', (e) => {
+            if (!mouseScrubbing) return;
+            mouseScrubbing = false;
+            scrubbing = false;
+            if (mouseDragMoved) suppressProgressClickUntil = Date.now() + 250;
+            seekFromClientX(e.clientX);
+        });
+        window.addEventListener('blur', () => {
+            if (!mouseScrubbing) return;
+            mouseScrubbing = false;
+            scrubbing = false;
+        });
+
+        progressBar.addEventListener('click', (e) => {
+            if (Date.now() < suppressProgressClickUntil) return;
+            seekFromClientX(e.clientX);
+        });
 
         // 触摸：拖动预览、松手才 seek（监听容器以获得更大的触控区域）
         const progressTouchArea = progressBar.parentElement;
@@ -7302,9 +7674,11 @@
                 head.querySelector('.history-item-title').textContent = name;
                 head.querySelector('.history-item-meta').textContent = key;
                 section.appendChild(head);
+                const chipsRow = document.createElement('div');
+                chipsRow.className = 'bookmark-chips-row';
                 times.forEach((time) => {
                     const row = document.createElement('div');
-                    row.style.cssText = 'display:flex;gap:8px;margin:6px 0;';
+                    row.className = 'bookmark-chip-pair';
                     const play = document.createElement('button');
                     play.className = 'pl-modal-btn primary';
                     play.textContent = `▶ ${formatTime(time)}`;
@@ -7324,8 +7698,9 @@
                         renderBookmarks();
                     });
                     row.append(play, del);
-                    section.appendChild(row);
+                    chipsRow.appendChild(row);
                 });
+                section.appendChild(chipsRow);
                 bookmarkManagerList.appendChild(section);
             });
             if (!bookmarkManagerList.children.length) {
@@ -7355,9 +7730,28 @@
             if (bookmarkTrack) bookmarkTrack.innerHTML = '';
         });
 
-        // Speed control
+        // Speed control（记忆倍速并在换片 / <video>.load() 后自动重施）
+        const PLAYBACK_RATE_KEY = 'aethervr-playback-rate';
+        let savedPlaybackRate = 1;
+        try {
+            const r = parseFloat(localStorage.getItem(PLAYBACK_RATE_KEY) || '1');
+            if (Number.isFinite(r) && r >= 0.25 && r <= 4) savedPlaybackRate = r;
+        } catch {}
+        function applySavedPlaybackRate() {
+            videoPlayer.defaultPlaybackRate = savedPlaybackRate;
+            videoPlayer.playbackRate = savedPlaybackRate;
+            if (speedSelect) {
+                const match = Array.from(speedSelect.options).find((o) => Math.abs(parseFloat(o.value) - savedPlaybackRate) < 0.01);
+                if (match) speedSelect.value = match.value;
+            }
+        }
+        applySavedPlaybackRate();
         speedSelect.addEventListener('change', (e) => {
-            videoPlayer.playbackRate = parseFloat(e.target.value);
+            const rate = parseFloat(e.target.value);
+            if (!Number.isFinite(rate) || rate <= 0) return;
+            savedPlaybackRate = rate;
+            try { localStorage.setItem(PLAYBACK_RATE_KEY, String(rate)); } catch {}
+            applySavedPlaybackRate();
         });
 
         // ── 字幕 / 音轨 ──────────────────────────────────────
@@ -7365,20 +7759,188 @@
         const subtitleTrackList = document.getElementById('subtitleTrackList');
         const audioTrackList = document.getElementById('audioTrackList');
         const subtitleFileInput = document.getElementById('subtitleFileInput');
+        const vrSubtitleOverlay = document.getElementById('vrSubtitleOverlay');
         let selectedAudioStream = 0;
         let externalSubtitleURL = '';
+        let externalSubtitleUrls = [];
 
         function srtToVtt(text) {
             const body = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '')
                 .replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2');
             return 'WEBVTT\n\n' + body;
         }
+        function formatAssTimestamp(raw) {
+            const m = String(raw || '').trim().match(/^(\d+):(\d{2}):(\d{2})[.,](\d{1,3})$/);
+            if (!m) return null;
+            const hh = m[1].padStart(2, '0');
+            const ms = m[4].length === 2 ? m[4] + '0' : m[4].padEnd(3, '0').slice(0, 3);
+            return `${hh}:${m[2]}:${m[3]}.${ms}`;
+        }
+        function assToVtt(text) {
+            const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n');
+            let inEvents = false;
+            let formatFields = ['layer', 'start', 'end', 'style', 'name', 'marginl', 'marginr', 'marginv', 'effect', 'text'];
+            const cues = [];
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (/^\[events\]$/i.test(trimmed)) { inEvents = true; continue; }
+                if (/^\[.+\]$/.test(trimmed)) { inEvents = false; continue; }
+                if (!inEvents && /^dialogue:/i.test(trimmed)) inEvents = true;
+                if (!inEvents) continue;
+                if (/^format:/i.test(trimmed)) {
+                    formatFields = trimmed.slice(7).split(',').map((s) => s.trim().toLowerCase());
+                    continue;
+                }
+                if (!/^dialogue:/i.test(trimmed)) continue;
+                const payload = trimmed.slice(9).trimStart();
+                const parts = [];
+                let rest = payload;
+                for (let i = 0; i < formatFields.length - 1; i++) {
+                    const comma = rest.indexOf(',');
+                    if (comma < 0) break;
+                    parts.push(rest.slice(0, comma).trim());
+                    rest = rest.slice(comma + 1);
+                }
+                parts.push(rest);
+                const startIdx = formatFields.indexOf('start');
+                const endIdx = formatFields.indexOf('end');
+                const textIdx = formatFields.indexOf('text');
+                const start = formatAssTimestamp(parts[startIdx >= 0 ? startIdx : 1]);
+                const end = formatAssTimestamp(parts[endIdx >= 0 ? endIdx : 2]);
+                const rawText = parts[textIdx >= 0 ? textIdx : formatFields.length - 1] || '';
+                if (!start || !end) continue;
+                const clean = rawText
+                    .replace(/\{[^}]*\}/g, '')
+                    .replace(/\\N/g, '\n')
+                    .replace(/\\n/g, '\n')
+                    .replace(/\\h/g, ' ')
+                    .trim();
+                if (clean) cues.push(`${start} --> ${end}\n${clean}`);
+            }
+            return 'WEBVTT\n\n' + cues.join('\n\n');
+        }
+        function decodeSubtitleBytes(arrayBuffer) {
+            const bytes = new Uint8Array(arrayBuffer || new ArrayBuffer(0));
+            if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+                return new TextDecoder('utf-8').decode(bytes.subarray(3));
+            }
+            if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+                return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+            }
+            if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+                return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+            }
+            try {
+                return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            } catch { /* fallback to CJK legacy encodings */ }
+            for (const enc of ['gb18030', 'big5', 'shift-jis', 'windows-1252']) {
+                try {
+                    const decoded = new TextDecoder(enc, { fatal: true }).decode(bytes);
+                    if (decoded && !decoded.includes('\uFFFD')) return decoded;
+                } catch { /* try next encoding */ }
+            }
+            return new TextDecoder('utf-8').decode(bytes);
+        }
+        function subtitleTextToVtt(text, filename = '') {
+            const raw = String(text || '').replace(/^\uFEFF/, '');
+            if (/\.(?:ass|ssa)$/i.test(filename) || (/^\[Script Info\]/im.test(raw) && /^Dialogue:/im.test(raw))) {
+                return assToVtt(raw);
+            }
+            if (/\.vtt$/i.test(filename) || /^\s*WEBVTT\b/i.test(raw)) {
+                return /^\s*WEBVTT\b/i.test(raw) ? raw : 'WEBVTT\n\n' + raw;
+            }
+            return srtToVtt(raw);
+        }
+        function syncVrSubtitleOverlay() {
+            const overlay = typeof vrSubtitleOverlay !== 'undefined' ? vrSubtitleOverlay : document.getElementById('vrSubtitleOverlay');
+            if (!overlay) return;
+            if (!isVrMode || !videoPlayer || !videoPlayer.textTracks) {
+                overlay.textContent = '';
+                overlay.classList.remove('active');
+                return;
+            }
+            const lines = [];
+            for (const track of [...videoPlayer.textTracks]) {
+                if (track.mode !== 'showing' || !track.activeCues || !track.activeCues.length) continue;
+                for (const cue of [...track.activeCues]) {
+                    const txt = String(cue.text || '').replace(/<[^>]+>/g, '').trim();
+                    if (txt) lines.push(txt);
+                }
+            }
+            if (lines.length) {
+                overlay.textContent = lines.join('\n');
+                overlay.classList.add('active');
+            } else {
+                overlay.textContent = '';
+                overlay.classList.remove('active');
+            }
+        }
+        function clearExternalSubtitleTracks() {
+            try {
+                if (externalSubtitleURL) { URL.revokeObjectURL(externalSubtitleURL); externalSubtitleURL = ''; }
+                if (Array.isArray(externalSubtitleUrls)) {
+                    externalSubtitleUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
+                    externalSubtitleUrls = [];
+                }
+                if (videoPlayer) {
+                    videoPlayer.querySelectorAll('track[data-external-sub="1"]').forEach((el) => el.remove());
+                }
+                syncVrSubtitleOverlay();
+            } catch {}
+        }
+        function attachExternalSubtitleVtt(vtt, label, autoShow = true) {
+            if (!videoPlayer) return;
+            const blobUrl = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt; charset=utf-8' }));
+            externalSubtitleURL = blobUrl;
+            externalSubtitleUrls.push(blobUrl);
+            const element = document.createElement('track');
+            element.kind = 'subtitles';
+            element.label = label;
+            element.src = blobUrl;
+            element.dataset.externalSub = '1';
+            if (autoShow) element.default = true;
+            videoPlayer.appendChild(element);
+            const trackIdx = videoPlayer.textTracks.length - 1;
+            const track = videoPlayer.textTracks[trackIdx];
+            if (track) track.addEventListener('cuechange', syncVrSubtitleOverlay);
+            element.addEventListener('load', () => {
+                if (autoShow) showSubtitleTrack(trackIdx);
+                else renderMediaTrackLists();
+                syncVrSubtitleOverlay();
+            }, { once: true });
+        }
+        async function autoLoadSidecarSubtitle(item) {
+            const subs = item && Array.isArray(item.sidecarSubtitles) ? item.sidecarSubtitles : null;
+            if (!subs || !subs.length) return;
+            const expectedKey = posCurrentKey;
+            const gen = mediaLoadGeneration;
+            for (const sub of subs) {
+                try {
+                    const url = sub.url ? toPlayableURL(sub.url) : sub.localUrl;
+                    if (!url) continue;
+                    const resp = await fetch(url);
+                    if (!resp.ok) continue;
+                    if (gen !== mediaLoadGeneration || expectedKey !== posCurrentKey) return;
+                    const text = decodeSubtitleBytes(await resp.arrayBuffer());
+                    const vtt = subtitleTextToVtt(text, sub.name || '');
+                    attachExternalSubtitleVtt(vtt, sub.name || '外挂字幕', true);
+                    showSpatialToast(`已自动挂载字幕：${sub.name}`);
+                    return;
+                } catch {}
+            }
+        }
         function showSubtitleTrack(index) {
             [...videoPlayer.textTracks].forEach((track, i) => {
                 track.mode = i === index ? 'showing' : 'disabled';
+                if (!track._vrCueBound) {
+                    track._vrCueBound = true;
+                    track.addEventListener('cuechange', syncVrSubtitleOverlay);
+                }
             });
             renderMediaTrackLists();
+            syncVrSubtitleOverlay();
         }
+        videoPlayer.addEventListener('seeked', syncVrSubtitleOverlay);
         function renderMediaTrackLists() {
             if (!subtitleTrackList || !audioTrackList) return;
             subtitleTrackList.innerHTML = '';
@@ -7488,17 +8050,9 @@
             const file = subtitleFileInput.files?.[0];
             subtitleFileInput.value = '';
             if (!file) return;
-            const raw = await file.text();
-            const vtt = /\.srt$/i.test(file.name) ? srtToVtt(raw) : raw;
-            if (externalSubtitleURL) URL.revokeObjectURL(externalSubtitleURL);
-            externalSubtitleURL = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-            const element = document.createElement('track');
-            element.kind = 'subtitles';
-            element.label = file.name;
-            element.src = externalSubtitleURL;
-            element.default = true;
-            videoPlayer.appendChild(element);
-            element.addEventListener('load', () => showSubtitleTrack(videoPlayer.textTracks.length - 1), { once: true });
+            const raw = decodeSubtitleBytes(await file.arrayBuffer());
+            const vtt = subtitleTextToVtt(raw, file.name);
+            attachExternalSubtitleVtt(vtt, file.name, true);
         });
         videoPlayer.addEventListener('loadedmetadata', renderMediaTrackLists);
 
@@ -7510,7 +8064,7 @@
         document.querySelectorAll('input[name="sbsMode"]').forEach(radio => {
             radio.addEventListener('change', (e) => {
                 sbsOverride = e.target.value;
-                if (sbsOverride === 'left' || sbsOverride === 'right' || sbsOverride === 'split') {
+                if (sbsOverride === 'left' || sbsOverride === 'right' || sbsOverride === 'split' || sbsOverride === 'top' || sbsOverride === 'bottom') {
                     sbsMode = sbsOverride;
                 }
                 if (isVrMode && sphere) {
@@ -8678,6 +9232,10 @@
             }
 
             if (shouldRun) {
+                const servers = typeof getWebdavServers === 'function' ? getWebdavServers() : [];
+                const targetUrl = localStorage.getItem(WEBDAV_BACKUP_SERVER_KEY) || (servers[0] && servers[0].url) || '';
+                const targetServer = servers.find((s) => s.url === targetUrl) || servers[0];
+                if (targetServer && targetServer.user && !targetServer.pass) return;
                 console.log(`[AutoBackup] Triggering ${freq} backup...`);
                 uploadBackupToWebDAV(true);
             }
@@ -9005,25 +9563,43 @@
                 try { stored = JSON.parse(localStorage.getItem(SECURE_CREDENTIALS_KEY) || '{}'); } catch {}
             }
             secureCredentials = stored && typeof stored === 'object' ? stored : {};
-            const migrate = (list, kind) => {
-                list.forEach((server) => {
-                    const rec = normalizeSourceRecord(server, kind);
-                    if (rec.pass) secureCredentials[rec.id] = rec.pass;
-                });
+            let migratedPlaintext = false;
+            const migrateRawList = (storageKey, kind) => {
+                try {
+                    const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                    if (!Array.isArray(list)) return;
+                    let idChanged = false;
+                    const cleaned = list.map((server) => {
+                        const rec = normalizeSourceRecord(server, kind);
+                        if (rec.id !== server?.id) idChanged = true;
+                        if (rec.pass) {
+                            migratedPlaintext = true;
+                            secureCredentials[rec.id] = rec.pass;
+                        }
+                        return publicSourceRecord(rec);
+                    });
+                    if (migratedPlaintext || idChanged) {
+                        localStorage.setItem(storageKey, JSON.stringify(cleaned));
+                    }
+                } catch {}
             };
-            migrate(getWebdavServers(), 'webdav');
-            migrate(getSmbServers(), 'smb');
-            saveWebdavServers(getWebdavServers());
-            saveSmbServers(getSmbServers());
+            migrateRawList(WEBDAV_SERVERS_KEY, 'webdav');
+            migrateRawList(SMB_SERVERS_KEY, 'smb');
             try {
                 const cfg = JSON.parse(localStorage.getItem(WEBDAV_CFG_KEY) || '{}');
                 const match = getWebdavServers().find((s) => s.url === cfg.url && (s.user || '') === (cfg.user || ''));
-                if (match && cfg.pass) secureCredentials[match.id] = cfg.pass;
+                if (match && cfg.pass) {
+                    migratedPlaintext = true;
+                    secureCredentials[match.id] = cfg.pass;
+                }
             } catch {}
-            persistSourceCredentials();
-            stripPlaintextSourcePasswords();
+            if (migratedPlaintext) {
+                persistSourceCredentials();
+                stripPlaintextSourcePasswords();
+            }
             loadSavedWebdavConfig();
             renderCloudSourceSelect();
+            if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
         }
 
         let currentConnType = 'webdav'; // 'webdav' | 'smb'
@@ -9220,8 +9796,8 @@
                 currentWebdavPath = '/';
                 cloudDirCache.clear();
                 closeConnectSourceModal();
-                openCloudBrowser();
-                await fetchWebdavDirectory('/');
+                openCloudBrowser({ skipLoad: true });
+                await fetchWebdavDirectory('/', { force: true });
                 return true;
             } catch (e) {
                 showSpatialToast('连接失败：' + e.message);
@@ -9251,8 +9827,8 @@
                 currentSmbMountRoot = '';   // 重新建立挂载会话
                 cloudDirCache.clear();
                 closeConnectSourceModal();
-                openCloudBrowser();
-                await fetchSmbDirectory('/');
+                openCloudBrowser({ skipLoad: true });
+                await fetchSmbDirectory('/', { force: true });
                 return true;
             } catch (e) {
                 showSpatialToast('连接失败：' + e.message);
@@ -9610,7 +10186,8 @@
         }
 
         // 打开播放列表面板并进入云端浏览（连接成功后的列表直接嵌入播放列表）
-        function openCloudBrowser() {
+        function openCloudBrowser(opts) {
+            const skipLoad = !!(opts && opts.skipLoad);
             setCloudPickMode(false);   // 普通云端浏览，退出海报墙选目录模式
             const wList = getWebdavServers();
             const sList = getSmbServers();
@@ -9640,7 +10217,9 @@
             }
             playlistPanel.classList.add('active');
             setCloudMode(true);
-            loadCurrentCloudDirectory(currentCloudSource.kind === 'webdav' ? currentWebdavPath : currentSmbPath);
+            if (!skipLoad) {
+                loadCurrentCloudDirectory(currentCloudSource.kind === 'webdav' ? currentWebdavPath : currentSmbPath);
+            }
         }
 
         /// 展开 / 收起「新增 · 编辑」表单区。
@@ -9843,8 +10422,34 @@
             // 新设计：连接信息已移入独立的连接弹窗，右侧面板只展示纯净文件列表
         }
 
-        // 云端目录会话缓存：返回父目录/来回切换时直接复用，避免重复请求
+        // 云端目录会话缓存：45 秒 TTL + 最多 128 个目录，防止长期陈旧或内存膨胀
         const cloudDirCache = new Map();
+        const CLOUD_DIR_CACHE_TTL_MS = 45 * 1000;
+        const CLOUD_DIR_CACHE_MAX = 128;
+        let activeWebdavDirCtrl = null;
+        let cloudDirReqSeq = 0;
+        let cloudDirInFlight = 0;
+        function isForegroundNetworkBusy() {
+            return cloudDirInFlight > 0 || Boolean(typeof activeProbeController !== 'undefined' && activeProbeController);
+        }
+        function readCloudDirCache(key) {
+            const entry = cloudDirCache.get(key);
+            if (!entry) return null;
+            if (entry.cachedAt && (Date.now() - entry.cachedAt > CLOUD_DIR_CACHE_TTL_MS)) {
+                cloudDirCache.delete(key);
+                return null;
+            }
+            return entry;
+        }
+        function writeCloudDirCache(key, entry) {
+            cloudDirCache.delete(key);
+            cloudDirCache.set(key, { ...entry, cachedAt: Date.now() });
+            while (cloudDirCache.size > CLOUD_DIR_CACHE_MAX) {
+                const oldest = cloudDirCache.keys().next().value;
+                if (oldest === undefined) break;
+                cloudDirCache.delete(oldest);
+            }
+        }
         function cloudDirCacheKey(kind, path) {
             const src = currentCloudSource || {};
             const id = kind === 'webdav'
@@ -9979,9 +10584,15 @@
             currentWebdavPath = targetPath;
             restoreCloudSort();
             if (cloudBrowserPathText) cloudBrowserPathText.textContent = safeDecode(u.pathname);
+            if (server && user && !pass) {
+                cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-key"></i><span>该 WebDAV 尚未保存密码，请补充密码后再连接（避免反复空密码试错触发锁定）</span><button type="button" class="pl-modal-btn primary" data-cloud-edit-auth><i class="fa-solid fa-pen"></i><span>填写密码</span></button></div>`;
+                const editBtn = cloudBrowserFileList.querySelector('[data-cloud-edit-auth]');
+                if (editBtn) editBtn.addEventListener('click', () => cbEditSource(server, false));
+                return;
+            }
             const cacheKey = cloudDirCacheKey('webdav', targetPath);
             if (!force) {
-                const cached = cloudDirCache.get(cacheKey);
+                const cached = readCloudDirCache(cacheKey);
                 if (cached) {
                     webdavLastBase = cached.base;
                     activeUpstreamAuth = (user || pass) ? { username: user, password: pass } : null;
@@ -9990,29 +10601,48 @@
                     return;
                 }
             }
+            const reqSeq = ++cloudDirReqSeq;
+            if (activeWebdavDirCtrl) {
+                try { activeWebdavDirCtrl.abort(); } catch {}
+            }
+            const ctrl = new AbortController();
+            activeWebdavDirCtrl = ctrl;
+            const reqTimer = setTimeout(() => { try { ctrl.abort(); } catch {} }, 15000);
             cloudBrowserFileList.innerHTML = '<div class="cb-empty"><i class="fa-solid fa-spinner fa-spin"></i><span>正在读取 WebDAV 目录…</span></div>';
 
+            cloudDirInFlight++;
             try {
                 const resp = await fetch('/api/webdav/list', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url: u.href, username: user, password: pass })
+                    body: JSON.stringify({ url: u.href, username: user, password: pass }),
+                    signal: ctrl.signal,
                 });
                 if (!resp.ok) {
                     const err = await resp.json().catch(() => ({}));
                     throw new Error(err.error || `HTTP ${resp.status}`);
                 }
                 const xmlText = await resp.text();
+                if (reqSeq !== cloudDirReqSeq) return;
                 const items = parseWebdavXml(xmlText, u.origin);
                 webdavLastBase = u;
                 rememberWebdavServer({ name, url: baseUrl, user, pass });
                 activeUpstreamAuth = (user || pass) ? { username: user, password: pass } : null;
                 activeUpstreamAuthHost = u.origin;
-                cloudDirCache.set(cacheKey, { items, base: u });
+                writeCloudDirCache(cacheKey, { items, base: u });
                 renderWebdavItems(items, u);
             } catch (err) {
+                if (reqSeq !== cloudDirReqSeq) return;
+                if (err && err.name === 'AbortError' && activeWebdavDirCtrl !== ctrl) return;
                 console.error('WebDAV fetch error:', err);
-                cloudBrowserFileList.innerHTML = `<div class="cb-empty" style="color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i><span>读取失败：${escapeHtml(err.message || '网络错误')}</span></div>`;
+                const msg = err && err.name === 'AbortError' ? 'WebDAV 目录读取超时（15 秒无响应）' : (err.message || '网络错误');
+                cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-circle-exclamation"></i><span>读取失败：${escapeHtml(msg)}</span><button type="button" class="pl-modal-btn" data-cloud-retry><i class="fa-solid fa-rotate-right"></i><span>重试</span></button></div>`;
+                const retryBtn = cloudBrowserFileList.querySelector('[data-cloud-retry]');
+                if (retryBtn) retryBtn.addEventListener('click', () => fetchWebdavDirectory(targetPath, { force: true }));
+            } finally {
+                clearTimeout(reqTimer);
+                if (activeWebdavDirCtrl === ctrl) activeWebdavDirCtrl = null;
+                cloudDirInFlight = Math.max(0, cloudDirInFlight - 1);
             }
         }
 
@@ -10076,17 +10706,39 @@
             });
         }
 
+        function findMatchingSidecarSubtitles(videoName, dirEntries, buildUrl) {
+            if (!videoName || !Array.isArray(dirEntries) || !dirEntries.length) return [];
+            const stem = String(videoName).replace(/\.[^.]+$/, '').toLowerCase();
+            const out = [];
+            for (const ent of dirEntries) {
+                if (!ent || ent.isDir || ent.isDirectory || !ent.name) continue;
+                if (!/\.(srt|vtt|ass|ssa)$/i.test(ent.name)) continue;
+                const subStem = ent.name.replace(/\.[^.]+$/, '').toLowerCase();
+                if (subStem === stem || subStem.startsWith(stem + '.')) {
+                    out.push({ name: ent.name, ...buildUrl(ent) });
+                }
+            }
+            return out;
+        }
+
         // WebDAV 视频起播：当前目录视频全部进入临时列表，支持上下集和播完连播。
         // 面板停留在云端列表，正在播放的条目高亮
         function playWebdavFromQueue(item, dirVideos, toPlayUrl) {
-            const queue = dirVideos.map((video) => ({
-                name: video.name,
-                originalPath: video.href,
-                normalizedPath: normalizePath(video.href),
-                url: toPlayUrl(video),
-                file: null, fileHandle: null,
-                status: 'remote', error: '', position: 0,
-            }));
+            const dirEntries = (typeof webdavLastItems !== 'undefined' && Array.isArray(webdavLastItems)) ? webdavLastItems : [];
+            const queue = dirVideos.map((video) => {
+                const entry = {
+                    name: video.name,
+                    originalPath: video.href,
+                    normalizedPath: normalizePath(video.href),
+                    url: toPlayUrl(video),
+                    file: null, fileHandle: null,
+                    status: 'remote', error: '', position: 0,
+                };
+                if (dirEntries.length && typeof findMatchingSidecarSubtitles === 'function') {
+                    entry.sidecarSubtitles = findMatchingSidecarSubtitles(video.name, dirEntries, (s) => ({ url: toPlayUrl(s) }));
+                }
+                return entry;
+            });
             const startIndex = Math.max(0, queue.findIndex((video) => video.originalPath === item.href));
             lastDplEntries = null;
             const t = ensureTempTab();
@@ -10106,13 +10758,13 @@
             const server = currentCloudSource && currentCloudSource.kind === 'smb' ? currentCloudSource : null;
             if (!server) return;
             if (!window.vrDesktop || typeof window.vrDesktop.smbConnectShare !== 'function') {
-                cloudBrowserFileList.innerHTML = '<div class="cb-empty" style="color:#f87171;"><i class="fa-solid fa-triangle-exclamation"></i><span>SMB 仅在 macOS 与 Windows 客户端可用</span></div>';
+                cloudBrowserFileList.innerHTML = '<div class="cb-empty is-error"><i class="fa-solid fa-triangle-exclamation"></i><span>SMB 仅在 macOS 与 Windows 客户端可用</span></div>';
                 return;
             }
 
             const cacheKey = cloudDirCacheKey('smb', subPath || '/');
             if (!force) {
-                const cached = cloudDirCache.get(cacheKey);
+                const cached = readCloudDirCache(cacheKey);
                 if (cached) {
                     currentSmbPath = subPath || '/';
                     currentSmbMountRoot = cached.mountRoot;
@@ -10120,42 +10772,73 @@
                     return;
                 }
             }
+            const reqSeq = ++cloudDirReqSeq;
+            if (activeWebdavDirCtrl) {
+                try { activeWebdavDirCtrl.abort(); } catch {}
+                activeWebdavDirCtrl = null;
+            }
             cloudBrowserFileList.innerHTML = '<div class="cb-empty"><i class="fa-solid fa-spinner fa-spin"></i><span>正在读取 SMB 共享…</span></div>';
             currentSmbPath = subPath || '/';
             restoreCloudSort();
 
-            // 1. 先确保挂载/连接会话建立（按源隔离挂载根，避免多 SMB 源串台）
-            const mountKey = smbMountKey(server);
-            currentSmbMountRoot = smbMountRoots.get(mountKey) || '';
-            if (!currentSmbMountRoot) {
-                const conn = await window.vrDesktop.smbConnectShare(server.host, server.share, server.user, server.pass);
-                if (!conn || !conn.ok) {
-                    cloudBrowserFileList.innerHTML = `<div class="cb-empty" style="color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i><span>连接 SMB 失败：${escapeHtml(conn?.error || '无法访问共享')}</span></div>`;
-                    return;
-                }
-                currentSmbMountRoot = conn.localPath;
-                smbMountRoots.set(mountKey, conn.localPath);
-                markSmbServerMounted(server, conn.localPath);
-            }
-
-            // 2. 构造目标本地绝对路径
-            const isWin = window.vrDesktop.platform === 'win32';
-            const sep = isWin ? '\\' : '/';
-            let targetDiskPath = currentSmbMountRoot;
-            const cleanSub = currentSmbPath.replace(/^[\\/]+|[\\/]+$/g, '');
-            if (cleanSub) {
-                targetDiskPath += sep + cleanSub.split(/[\\/]/).join(sep);
-            }
-
-            if (cloudBrowserPathText) cloudBrowserPathText.textContent = targetDiskPath;
-
+            cloudDirInFlight++;
             try {
-                const r = await window.vrDesktop.smbListDir(targetDiskPath);
+                // 1. 先确保挂载/连接会话建立（按源隔离挂载根，避免多 SMB 源串台）
+                const mountKey = smbMountKey(server);
+                const buildDiskPath = (mountRoot) => {
+                    const isWin = window.vrDesktop.platform === 'win32';
+                    const sep = isWin ? '\\' : '/';
+                    let p = mountRoot;
+                    const cleanSub = currentSmbPath.replace(/^[\\/]+|[\\/]+$/g, '');
+                    if (cleanSub) p += sep + cleanSub.split(/[\\/]/).join(sep);
+                    return p;
+                };
+                const hadCachedMount = Boolean(smbMountRoots.get(mountKey));
+                currentSmbMountRoot = smbMountRoots.get(mountKey) || '';
+                if (!currentSmbMountRoot) {
+                    const conn = await window.vrDesktop.smbConnectShare(server.host, server.share, server.user, server.pass);
+                    if (reqSeq !== cloudDirReqSeq) return;
+                    if (!conn || !conn.ok) {
+                        cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-circle-exclamation"></i><span>连接 SMB 失败：${escapeHtml(conn?.error || '无法访问共享')}</span><button type="button" class="pl-modal-btn" data-cloud-retry><i class="fa-solid fa-rotate-right"></i><span>重试</span></button></div>`;
+                        const retryBtn = cloudBrowserFileList.querySelector('[data-cloud-retry]');
+                        if (retryBtn) retryBtn.addEventListener('click', () => fetchSmbDirectory(currentSmbPath, { force: true }));
+                        return;
+                    }
+                    currentSmbMountRoot = conn.localPath;
+                    smbMountRoots.set(mountKey, conn.localPath);
+                    markSmbServerMounted(server, conn.localPath);
+                }
+
+                // 2. 构造目标本地绝对路径
+                let targetDiskPath = buildDiskPath(currentSmbMountRoot);
+                if (cloudBrowserPathText) cloudBrowserPathText.textContent = targetDiskPath;
+
+                let r = await window.vrDesktop.smbListDir(targetDiskPath);
+                // 挂载点闲置/休眠掉线导致失败时，失效旧缓存并重挂重读一次
+                if ((!r || !r.ok) && hadCachedMount && reqSeq === cloudDirReqSeq) {
+                    smbMountRoots.delete(mountKey);
+                    const connRetry = await window.vrDesktop.smbConnectShare(server.host, server.share, server.user, server.pass);
+                    if (reqSeq !== cloudDirReqSeq) return;
+                    if (connRetry && connRetry.ok) {
+                        currentSmbMountRoot = connRetry.localPath;
+                        smbMountRoots.set(mountKey, connRetry.localPath);
+                        markSmbServerMounted(server, connRetry.localPath);
+                        targetDiskPath = buildDiskPath(currentSmbMountRoot);
+                        if (cloudBrowserPathText) cloudBrowserPathText.textContent = targetDiskPath;
+                        r = await window.vrDesktop.smbListDir(targetDiskPath);
+                    }
+                }
+                if (reqSeq !== cloudDirReqSeq) return;
                 if (!r || !r.ok) throw new Error(r?.error || '读取目录失败');
-                cloudDirCache.set(cacheKey, { entries: r.entries || [], diskPath: targetDiskPath, mountRoot: currentSmbMountRoot });
+                writeCloudDirCache(cacheKey, { entries: r.entries || [], diskPath: targetDiskPath, mountRoot: currentSmbMountRoot });
                 renderSmbItems(r.entries || [], targetDiskPath);
             } catch (err) {
-                cloudBrowserFileList.innerHTML = `<div class="cb-empty" style="color:#f87171;"><i class="fa-solid fa-circle-exclamation"></i><span>读取失败：${escapeHtml(err.message)}</span></div>`;
+                if (reqSeq !== cloudDirReqSeq) return;
+                cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-circle-exclamation"></i><span>读取失败：${escapeHtml(err.message)}</span><button type="button" class="pl-modal-btn" data-cloud-retry><i class="fa-solid fa-rotate-right"></i><span>重试</span></button></div>`;
+                const retryBtn = cloudBrowserFileList.querySelector('[data-cloud-retry]');
+                if (retryBtn) retryBtn.addEventListener('click', () => fetchSmbDirectory(currentSmbPath, { force: true }));
+            } finally {
+                cloudDirInFlight = Math.max(0, cloudDirInFlight - 1);
             }
         }
 
@@ -10209,9 +10892,10 @@
         // 当前目录视频全部进入临时列表，macOS 只把读取路径留在 url，身份存 UNC。
         // 面板停留在云端列表，正在播放的条目高亮
         function playSmbFromQueue(item, dirVideos) {
+            const dirEntries = (typeof smbLastEntries !== 'undefined' && Array.isArray(smbLastEntries)) ? smbLastEntries : [];
             const queue = dirVideos.map((video) => {
                 const identity = smbUNCFromPath(video.path);
-                return {
+                const entry = {
                     name: video.name,
                     originalPath: identity,
                     normalizedPath: normalizePath(identity),
@@ -10219,6 +10903,10 @@
                     file: null, fileHandle: null,
                     status: 'ready', error: '', position: 0,
                 };
+                if (dirEntries.length && typeof findMatchingSidecarSubtitles === 'function') {
+                    entry.sidecarSubtitles = findMatchingSidecarSubtitles(video.name, dirEntries, (s) => ({ localUrl: localUrl(s.path) }));
+                }
+                return entry;
             });
             const startIndex = Math.max(0, queue.findIndex((video) => video.name === item.name));
             lastDplEntries = null;
@@ -11526,6 +12214,12 @@
             let items = [];
             try {
                 if (src.kind === 'webdav') {
+                    if (src.user && !src.pass) {
+                        cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-key"></i><span>该 WebDAV 尚未保存密码，请补充密码后再读取</span><button type="button" class="pl-modal-btn primary" data-cloud-edit-auth><i class="fa-solid fa-pen"></i><span>填写密码</span></button></div>`;
+                        const editBtn = cloudBrowserFileList.querySelector('[data-cloud-edit-auth]');
+                        if (editBtn) editBtn.addEventListener('click', () => cbEditSource(src, false));
+                        return;
+                    }
                     const resp = await fetch('/api/webdav/list', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -11543,9 +12237,9 @@
                     items = path === '/' ? await pwListSmbRoot(src) : await pwListSmbDir(src, path);
                 }
             } catch (err) {
-                cloudBrowserFileList.innerHTML = `<div class="cb-empty" style="color:#f87171;">`
-                    + `<i class="fa-solid fa-circle-exclamation"></i>`
-                    + `<span>读取失败：${escapeHtml(err.message)}</span></div>`;
+                cloudBrowserFileList.innerHTML = `<div class="cb-empty is-error"><i class="fa-solid fa-circle-exclamation"></i><span>读取失败：${escapeHtml(err.message)}</span><button type="button" class="pl-modal-btn" data-cloud-retry><i class="fa-solid fa-rotate-right"></i><span>重试</span></button></div>`;
+                const retryBtn = cloudBrowserFileList.querySelector('[data-cloud-retry]');
+                if (retryBtn) retryBtn.addEventListener('click', () => pwRenderPickerPanel(path));
                 return;
             }
 
@@ -11650,7 +12344,7 @@
                     + `<i class="fa-solid fa-radar fa-spin"></i> 正在后台扫描…</div>`;
             }
 
-            const MAX_DIRS = 8000, MAX_DEPTH = 10, CONCURRENCY = 4;
+            const MAX_DIRS = 8000, MAX_DEPTH = 10, CONCURRENCY = src.kind === 'webdav' ? 1 : 4;
             // 跳过纯素材目录（Kodi/Infuse 约定，含 extrafanart_copy 等变体）：
             // 里面只有剧照/缩略图，扫它们白白消耗大量目录请求还容易被网盘限流
             const SKIP_SCAN_DIRS = /^(\.actors|extrafanart|extrathumbs)/i;
@@ -12707,8 +13401,24 @@
             pwRenderImageStatus();
 
             let idx = 0;
+            let consecutiveRateLimits = 0;
+            const hasRemoteProxyTasks = tasks.some((u) => String(u).includes('/proxy?'));
+            const workerCount = hasRemoteProxyTasks ? 1 : 2;
+            const waitDelay = (ms) => new Promise((resolve) => {
+                if (job.aborted) { resolve(); return; }
+                const timer = setTimeout(() => {
+                    job.controller.signal.removeEventListener('abort', onAbort);
+                    resolve();
+                }, ms);
+                const onAbort = () => { clearTimeout(timer); resolve(); };
+                job.controller.signal.addEventListener('abort', onAbort, { once: true });
+            });
             const worker = async () => {
                 while (idx < tasks.length && !job.aborted) {
+                    while (!job.aborted && typeof isForegroundNetworkBusy === 'function' && isForegroundNetworkBusy()) {
+                        await waitDelay(250);
+                    }
+                    if (job.aborted) break;
                     const url = tasks[idx++];
                     let status = 0;
                     const reqCtrl = new AbortController();
@@ -12719,14 +13429,28 @@
                         const resp = await fetch(url, { cache: 'default', signal: reqCtrl.signal });
                         if (job.aborted) break;
                         status = resp.status;
+                        if (status === 429 || status === 503) {
+                            consecutiveRateLimits++;
+                            if (consecutiveRateLimits >= 2) {
+                                job.rateLimited = true;
+                                break;
+                            }
+                            await waitDelay(2500);
+                            continue;
+                        }
                         if (!resp.ok) {
+                            consecutiveRateLimits = 0;
                             job.failed++;
                             pwMarkImageFailure(url, status);
                         } else {
+                            consecutiveRateLimits = 0;
                             // 必须读完数据，/proxy 才会把图片写入本地缓存
                             await resp.arrayBuffer();
                             if (job.aborted) break;
                             pwClearImageFailure(url);
+                            if (String(url).includes('/proxy?') && !job.aborted) {
+                                await waitDelay(250);
+                            }
                         }
                     } catch {
                         if (job.aborted) break;
@@ -12740,8 +13464,8 @@
                     pwRenderImageStatus();
                 }
             };
-            // 小并发后台加载，避免触发网盘限流
-            await Promise.all(Array.from({ length: 2 }, worker));
+            // 远程网盘仅单通道低速串行预热，避免启动/扫库时触发 HTTP 429 限流
+            await Promise.all(Array.from({ length: workerCount }, worker));
             if (job.aborted) {
                 job.running = false;
                 job.finished = true;
@@ -12758,8 +13482,8 @@
                 }
             }, 6000);
         }
-        // 启动后自动预热缓存；只有真正进入海报墙时才显示进度，不打扰首页
-        setTimeout(() => { pwStartImagePrefetch(); }, 3500);
+        // 禁止在启动后无条件后台批量预抓取全库海报图（极易在 OpenList / 115 等网盘上触发 HTTP 429）；
+        // 海报墙按需懒加载封面即自动落盘缓存，并由用户显式操作时触发扫描。
 
         // ── 桌面工作台路由、双态自适应停靠与首页仪表盘 ───────────────────
         let workspaceNav = 'home';
@@ -12843,8 +13567,8 @@
                         cloudBrowserFileList.innerHTML = `<div class="cb-empty" style="padding:48px 20px;">
                             <i class="fa-solid fa-server"></i>
                             <span>尚未连接 WebDAV / SMB 文件源</span>
-                            <button type="button" class="pl-modal-btn primary" id="cloudEmptyConnectBtn" style="margin-top:8px;">
-                                <i class="fa-solid fa-plus"></i>&nbsp; 添加 WebDAV / SMB 服务器
+                            <button type="button" class="pl-modal-btn primary" id="cloudEmptyConnectBtn">
+                                <i class="fa-solid fa-plus"></i><span>添加 WebDAV / SMB 服务器</span>
                             </button>
                         </div>`;
                         const addBtn = document.getElementById('cloudEmptyConnectBtn');
@@ -12898,6 +13622,26 @@
             }
         }
 
+        function formatSavedServerSub(src) {
+            if (!src) return '';
+            let endpoint = '';
+            if (src.kind === 'smb') {
+                const sharePart = src.share ? '/' + String(src.share).replace(/^[\\/]+|[\\/]+$/g, '') : '';
+                endpoint = (src.host || '') + sharePart;
+            } else if (src.url) {
+                try {
+                    const u = new URL(src.url);
+                    const cleanPath = decodeURIComponent(u.pathname || '').replace(/\/+$/, '');
+                    endpoint = u.host + (cleanPath && cleanPath !== '/' ? cleanPath : '');
+                } catch {
+                    endpoint = String(src.url).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+                }
+            }
+            const user = src.user ? String(src.user).trim() : '';
+            if (endpoint && user) return `${endpoint} · ${user}`;
+            return endpoint || user || (src.kind === 'smb' ? '局域网 SMB 共享' : 'WebDAV 文件源');
+        }
+
         function renderHomeDashboard() {
             const contSection = document.getElementById('homeContinueSection');
             const contGrid = document.getElementById('homeContinueGrid');
@@ -12943,7 +13687,7 @@
             if (srvSection && srvList) {
                 const wList = getWebdavServers().map((s) => ({ kind: 'webdav', ...s }));
                 const sList = getSmbServers().map((s) => ({ kind: 'smb', ...s }));
-                const all = [...wList, ...sList];
+                const all = [...wList, ...sList].sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
                 if (!all.length || !backendAvailable) {
                     srvSection.style.display = 'none';
                     srvList.innerHTML = '';
@@ -12951,18 +13695,30 @@
                     srvSection.style.display = '';
                     srvList.innerHTML = '';
                     all.forEach((src) => {
-                        const pill = document.createElement('button');
-                        pill.type = 'button';
-                        pill.className = 'home-server-pill';
-                        const label = src.name || (src.kind === 'smb' ? (src.host + (src.share ? '/' + src.share : '')) : hostnameOfUrl(src.url));
-                        pill.innerHTML = `<span class="pw-chip">${src.kind === 'smb' ? 'SMB' : 'WebDAV'}</span><span>${escapeHtml(label)}</span>`;
-                        pill.addEventListener('click', () => {
-                            currentCloudSource = src;
+                        const isSmb = src.kind === 'smb';
+                        const card = document.createElement('button');
+                        card.type = 'button';
+                        card.className = 'home-server-card' + (isSmb ? ' is-smb' : '');
+                        const label = src.name || (isSmb ? (src.host + (src.share ? '/' + src.share : '')) : hostnameOfUrl(src.url));
+                        const sub = formatSavedServerSub(src);
+                        const protoTag = isSmb ? 'SMB' : 'WebDAV';
+                        const iconCls = isSmb ? 'fa-hard-drive' : 'fa-cloud';
+                        card.title = `${label} (${protoTag}) · ${sub}`;
+                        card.innerHTML = `<span class="home-server-icon"><i class="fa-solid ${iconCls}"></i></span>` +
+                            `<span class="home-server-body">` +
+                                `<span class="home-server-head"><b class="home-server-name">${escapeHtml(label)}</b><span class="home-server-tag">${protoTag}</span></span>` +
+                                `<small class="home-server-sub">${escapeHtml(sub)}</small>` +
+                            `</span>` +
+                            `<i class="fa-solid fa-chevron-right home-server-arrow" aria-hidden="true"></i>`;
+                        card.addEventListener('click', () => {
+                            const livePool = isSmb ? getSmbServers() : getWebdavServers();
+                            const liveMatch = livePool.find((item) => (src.id && item.id === src.id) || (isSmb ? (item.host === src.host && item.share === src.share) : item.url === src.url));
+                            currentCloudSource = liveMatch ? { kind: src.kind, ...liveMatch } : src;
                             if (src.kind === 'webdav') currentWebdavPath = '/';
                             else currentSmbPath = '/';
                             switchWorkspaceNav('cloud');
                         });
-                        srvList.appendChild(pill);
+                        srvList.appendChild(card);
                     });
                 }
             }

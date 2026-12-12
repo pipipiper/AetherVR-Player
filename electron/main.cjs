@@ -30,6 +30,14 @@ if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
 }
 
+// macOS：禁用 Chromium NetworkService / OSCrypt 访问系统“登录”钥匙串，
+// 根治无开发者 ID 公证签名重打包或登录钥匙串密码不同步时反复弹出
+// “想要使用你储存在钥匙串的 aethervr-player Safe Storage” 授权框。
+if (process.platform === 'darwin') {
+  app.commandLine.appendSwitch('use-mock-keychain');
+  app.commandLine.appendSwitch('password-store', 'basic');
+}
+
 function findFreePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -166,24 +174,107 @@ async function start() {
     } catch { return false; }
   });
 
-  // 文件源密码由系统钥匙串/DPAPI 加密。localStorage 只保留地址和账号，
-  // 即使页面源端口变化或浏览器数据被导出，也不会直接泄露明文密码。
+  // 文件源密码：Windows 走系统 DPAPI (safeStorage)；macOS 改用 userData 下 0o600
+  // 独立 AES-256-GCM 密钥库，彻底脱离“登录”钥匙串 ACL（避免重打包/密码不匹配反复弹窗）。
   const credentialsFile = () => path.join(app.getPath('userData'), 'vr-player-credentials.json');
+  const credentialsKeyFile = () => path.join(app.getPath('userData'), '.credentials.key');
+  const useKeychainStorage = () => process.platform !== 'darwin' && safeStorage.isEncryptionAvailable();
+  let cachedCredentialsSerialized = null;
+
+  function normalizeCredentialsPayload(payload) {
+    const clean = {};
+    if (payload && typeof payload === 'object') {
+      for (const key of Object.keys(payload).sort()) {
+        const val = payload[key];
+        if (typeof val === 'string' && val) clean[key] = val;
+      }
+    }
+    return clean;
+  }
+
+  function getOrCreateLocalVaultKey() {
+    const keyPath = credentialsKeyFile();
+    try {
+      const existing = fs.readFileSync(keyPath);
+      if (existing.length === 32) return existing;
+    } catch { /* 首次创建 */ }
+    const fresh = crypto.randomBytes(32);
+    const tmp = keyPath + '.tmp';
+    fs.writeFileSync(tmp, fresh, { mode: 0o600 });
+    fs.renameSync(tmp, keyPath);
+    try { fs.chmodSync(keyPath, 0o600); } catch {}
+    return fresh;
+  }
+
   ipcMain.handle('credentials:read', () => {
     try {
-      const envelope = JSON.parse(fs.readFileSync(credentialsFile(), 'utf8'));
-      if (!envelope || typeof envelope.encrypted !== 'string' || !safeStorage.isEncryptionAvailable()) return null;
-      return JSON.parse(safeStorage.decryptString(Buffer.from(envelope.encrypted, 'base64')).toString('utf8'));
-    } catch { return null; }
+      const target = credentialsFile();
+      if (!fs.existsSync(target)) {
+        cachedCredentialsSerialized = '{}';
+        return {};
+      }
+      if (cachedCredentialsSerialized !== null) {
+        return JSON.parse(cachedCredentialsSerialized);
+      }
+      const envelope = JSON.parse(fs.readFileSync(target, 'utf8'));
+      if (!envelope || typeof envelope.encrypted !== 'string') return {};
+      let parsed = {};
+      if (envelope.version === 2) {
+        const key = getOrCreateLocalVaultKey();
+        const iv = Buffer.from(String(envelope.iv || ''), 'base64');
+        const tag = Buffer.from(String(envelope.tag || ''), 'base64');
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+        decipher.setAuthTag(tag);
+        const plain = Buffer.concat([
+          decipher.update(Buffer.from(envelope.encrypted, 'base64')),
+          decipher.final(),
+        ]).toString('utf8');
+        parsed = normalizeCredentialsPayload(JSON.parse(plain));
+      } else if (useKeychainStorage()) {
+        parsed = normalizeCredentialsPayload(
+          JSON.parse(safeStorage.decryptString(Buffer.from(envelope.encrypted, 'base64')).toString('utf8'))
+        );
+      } else {
+        // macOS 旧版 version=1 依赖钥匙串，禁用钥匙串后安全跳过不触发系统弹窗
+        parsed = {};
+      }
+      cachedCredentialsSerialized = JSON.stringify(parsed);
+      return parsed;
+    } catch { return {}; }
   });
   ipcMain.handle('credentials:write', (event, payload) => {
     try {
-      if (!safeStorage.isEncryptionAvailable()) return { ok: false, error: '系统安全存储不可用' };
-      const encrypted = safeStorage.encryptString(JSON.stringify(payload || {})).toString('base64');
+      const clean = normalizeCredentialsPayload(payload);
+      const serialized = JSON.stringify(clean);
       const target = credentialsFile();
+      if (serialized === cachedCredentialsSerialized && (serialized === '{}' || fs.existsSync(target))) {
+        return { ok: true };
+      }
+      if (serialized === '{}') {
+        try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch {}
+        cachedCredentialsSerialized = '{}';
+        return { ok: true };
+      }
       const temporary = target + '.tmp';
-      fs.writeFileSync(temporary, JSON.stringify({ version: 1, encrypted }), { mode: 0o600 });
+      if (useKeychainStorage()) {
+        const encrypted = safeStorage.encryptString(serialized).toString('base64');
+        fs.writeFileSync(temporary, JSON.stringify({ version: 1, encrypted }), { mode: 0o600 });
+      } else {
+        const key = getOrCreateLocalVaultKey();
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+        const encrypted = Buffer.concat([cipher.update(serialized, 'utf8'), cipher.final()]).toString('base64');
+        const tag = cipher.getAuthTag().toString('base64');
+        fs.writeFileSync(temporary, JSON.stringify({
+          version: 2,
+          iv: iv.toString('base64'),
+          tag,
+          encrypted,
+        }), { mode: 0o600 });
+      }
       fs.renameSync(temporary, target);
+      try { fs.chmodSync(target, 0o600); } catch {}
+      cachedCredentialsSerialized = serialized;
       return { ok: true };
     } catch (error) { return { ok: false, error: error.message }; }
   });
@@ -439,12 +530,19 @@ async function start() {
     return { ok: false, error: 'SMB 仅在 macOS 与 Windows 桌面端可用', shares: [] };
   });
 
+  function statWithTimeout(targetPath, timeoutMs = 3000) {
+    return Promise.race([
+      fs.promises.stat(targetPath),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('SMB stat timeout')), timeoutMs)),
+    ]);
+  }
+
   // 判断目录是否为独立的已挂载点（macOS 下挂载点的 st_dev 与其父目录不同）
   async function isMacMountPoint(dir) {
     try {
       const [dirStat, parentStat] = await Promise.all([
-        fs.promises.stat(dir),
-        fs.promises.stat(path.dirname(dir)),
+        statWithTimeout(dir, 3000),
+        statWithTimeout(path.dirname(dir), 3000),
       ]);
       return dirStat.isDirectory() && dirStat.dev !== parentStat.dev;
     } catch {
@@ -485,6 +583,15 @@ async function start() {
         return { ok: true, localPath: mountDir };
       }
 
+      // 若残留僵死/断线挂载点会导致 mount_smbfs 直接失败，先强制卸载恢复目录
+      try {
+        await statWithTimeout(mountDir, 2000);
+      } catch {
+        await runCommand('diskutil', ['unmount', 'force', mountDir], 5000);
+        await runCommand('umount', ['-f', mountDir], 3000);
+        try { await fs.promises.mkdir(mountDir, { recursive: true }); } catch {}
+      }
+
       // 构造 mount_smbfs //user:pass@host/share mountDir
       const effectiveUser = user || (pass ? 'guest' : '');
       const encUser = encodeURIComponent(effectiveUser);
@@ -505,32 +612,43 @@ async function start() {
     return { ok: false, error: 'SMB 仅支持 macOS 与 Windows 客户端' };
   });
 
-  // 列目录（支持 UNC 或已挂载路径）
+  // 列目录（支持 UNC 或已挂载路径；使用有界并发 + 超时防止 Wi-Fi SMB 慢盘阻塞）
   ipcMain.handle('smb:listDir', async (event, payload) => {
     const dirPath = String((payload && payload.path) || '').trim();
     if (!dirPath) return { ok: false, error: '缺少路径', entries: [] };
     try {
-      const entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
-      const out = [];
-      for (const ent of entries) {
-        if (ent.name.startsWith('.')) continue;
-        const full = path.join(dirPath, ent.name);
-        let size = 0;
-        let modifiedAt = null;
-        try {
-          const st = await fs.promises.stat(full);
-          size = st.size;
-          modifiedAt = st.mtimeMs;
-        } catch { /* 无权限时忽略 */ }
-        out.push({
-          name: ent.name,
-          path: full,
-          isDirectory: ent.isDirectory(),
-          isVideo: !ent.isDirectory() && SMB_VIDEO_EXTS.has(path.extname(ent.name).toLowerCase()),
-          size,
-          modifiedAt,
-        });
+      const rawEntries = await Promise.race([
+        fs.promises.readdir(dirPath, { withFileTypes: true }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SMB 读取目录超时')), 6000)),
+      ]);
+      const visible = rawEntries.filter((ent) => ent.name && !ent.name.startsWith('.'));
+      const out = new Array(visible.length);
+      const CONCURRENCY = 8;
+      let cursor = 0;
+      async function statWorker() {
+        while (cursor < visible.length) {
+          const i = cursor++;
+          const ent = visible[i];
+          const full = path.join(dirPath, ent.name);
+          const isDir = ent.isDirectory();
+          let size = 0;
+          let modifiedAt = null;
+          try {
+            const st = await statWithTimeout(full, 2000);
+            size = isDir ? 0 : st.size;
+            modifiedAt = st.mtimeMs;
+          } catch { /* 超时或无权限时降级 */ }
+          out[i] = {
+            name: ent.name,
+            path: full,
+            isDirectory: isDir,
+            isVideo: !isDir && SMB_VIDEO_EXTS.has(path.extname(ent.name).toLowerCase()),
+            size,
+            modifiedAt,
+          };
+        }
       }
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, visible.length) }, statWorker));
       out.sort((a, b) => {
         if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
         return a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true });

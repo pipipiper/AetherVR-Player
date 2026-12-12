@@ -195,9 +195,10 @@ test("setVRProjection keeps inward normals and forward gaze centered for 180° a
   ].join("\n"), ctx);
 
   ctx.sphere = new THREE.Mesh(ctx.createVRProjectionGeometry("vr360"), new THREE.MeshBasicMaterial());
-  const gazeHitUV = () => {
+  const gazeHitUV = (dir = [0, 0, -1]) => {
     ctx.sphere.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
+    const vec = new THREE.Vector3(...dir).normalize();
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0, 0), vec);
     const hits = ray.intersectObject(ctx.sphere);
     return hits[0] ? hits[0].uv : null;
   };
@@ -207,9 +208,31 @@ test("setVRProjection keeps inward normals and forward gaze centered for 180° a
   assert.ok(Math.abs(uv360Init.x - 0.75) < 1e-6);
 
   ctx.setVRProjection("vr180");
-  const uv180 = gazeHitUV();
+  const uv180 = gazeHitUV([0, 0, -1]);
   assert.ok(uv180, "switching to vr180 must keep inward normals and face forward -Z");
   assert.ok(Math.abs(uv180.x - 0.5) < 1e-6);
+  const uv180FrontLeft = gazeHitUV([-1, 0, -1]);
+  const uv180FrontRight = gazeHitUV([1, 0, -1]);
+  assert.ok(uv180FrontLeft && Math.abs(uv180FrontLeft.x - 0.25) < 1e-6);
+  assert.ok(uv180FrontRight && Math.abs(uv180FrontRight.x - 0.75) < 1e-6);
+
+  // 后半球应无缝复刻前半球画面（方向不镜像、无黑屏），且所有 UV 均在 [0, 1] 内确保 SBS/TB 不串眼
+  const uv180Back = gazeHitUV([0, 0, 1]);
+  assert.ok(uv180Back, "vr180 back hemisphere (+Z) must replicate front view without black gap");
+  assert.ok(Math.abs(uv180Back.x - 0.5) < 1e-6);
+  const uv180BackLeft = gazeHitUV([1, 0, 1]);
+  const uv180BackRight = gazeHitUV([-1, 0, 1]);
+  assert.ok(uv180BackLeft && Math.abs(uv180BackLeft.x - 0.25) < 1e-6);
+  assert.ok(uv180BackRight && Math.abs(uv180BackRight.x - 0.75) < 1e-6);
+  const uvAttr180 = ctx.sphere.geometry.attributes.uv;
+  for (let i = 0; i < uvAttr180.count; i += 1) {
+    const u = uvAttr180.getX(i);
+    const v = uvAttr180.getY(i);
+    assert.ok(v >= 0 && v <= 1, `vr180 V out of [0,1]: ${v}`);
+    if (v > 0 && v < 1) {
+      assert.ok(u >= 0 && u <= 1, `vr180 U out of [0,1] at v=${v}: ${u}`);
+    }
+  }
 
   ctx.setVRProjection("vr360");
   const uv360Back = gazeHitUV();

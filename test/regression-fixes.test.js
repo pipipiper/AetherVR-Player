@@ -76,7 +76,8 @@ test("backup supports settings-only files and restores both WebDAV and SMB", () 
 });
 
 test("player has real hemisphere geometry, subtitle input, and audio selection", () => {
-  assert.match(html, /projection === 'vr180' \? Math\.PI : Math\.PI \* 2/);
+  assert.match(html, /new THREE\.SphereGeometry\(500,\s*60,\s*40,\s*Math\.PI,\s*Math\.PI\)/);
+  assert.match(html, /new THREE\.SphereGeometry\(500,\s*60,\s*40,\s*0,\s*Math\.PI\)/);
   assert.match(html, /function srtToVtt/);
   assert.match(html, /audioStream: index/);
   assert.match(html, /videoPlayer\.audioTracks/);
